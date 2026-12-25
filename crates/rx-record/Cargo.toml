@@ -3,8 +3,13 @@ name = "rx-record"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "RXTerm V2 record crate (stub)"
+description = "RXTerm V2 flight recorder / .rxrec codec"
 authors.workspace = true
 
 [dependencies]
 
+[features]
+# Optional hook for QA harness product-adapter tests once fixtures match §1.5.
+qa-rxrec-api = []
+
+[dev-dependencies]
