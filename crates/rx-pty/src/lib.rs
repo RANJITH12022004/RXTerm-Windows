@@ -1,8 +1,20 @@
 //! rx-pty — PTY abstraction for RXTerm.
 //!
-//! M1 depends on `portable-pty` 0.9. The `PtySession` trait and session I/O
-//! land in subsequent tasks; this crate currently verifies the dependency
-//! builds on Windows (ConPTY), Linux and macOS (openpty).
+//! Wraps `portable-pty` 0.9 behind [`PtySession`] so tests can use [`fake::FakePty`]
+//! and later milestones can add platforms without changing callers.
+//!
+//! **Note:** `portable-pty` 0.9 exposes [`portable_pty::ChildKiller::clone_killer`],
+//! so the kill handle can live apart from the wait thread (verified for T02/T04).
+
+pub mod error;
+pub mod fake;
+pub mod session;
+pub mod size;
+
+pub use error::PtyError;
+pub use fake::FakePty;
+pub use session::{PtySession, SessionState};
+pub use size::{TermSize, MIN_COLS, MIN_ROWS};
 
 use portable_pty::native_pty_system;
 
@@ -12,8 +24,6 @@ pub fn crate_name() -> &'static str {
 }
 
 /// Construct the native PTY system once to prove the dependency links.
-///
-/// Opening a PTY and spawning a shell is covered by later integration tests.
 pub fn native_pty_system_ok() -> bool {
     let _system = native_pty_system();
     true
@@ -21,7 +31,7 @@ pub fn native_pty_system_ok() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{crate_name, native_pty_system_ok};
+    use super::{crate_name, native_pty_system_ok, FakePty, PtySession, TermSize};
 
     #[test]
     fn stub_name_matches() {
@@ -31,5 +41,12 @@ mod tests {
     #[test]
     fn native_pty_system_constructs() {
         assert!(native_pty_system_ok());
+    }
+
+    #[test]
+    fn fake_pty_is_usable_as_trait_object() {
+        let pty: Box<dyn PtySession> = Box::new(FakePty::new(TermSize::new(40, 12)));
+        pty.write(b"ok").unwrap();
+        assert_eq!(pty.size().cols, 40);
     }
 }
