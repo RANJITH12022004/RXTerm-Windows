@@ -1,14 +1,27 @@
 :root {
+  /* Default tokens match dark; theme engine may override via data-theme / inline vars. */
   color-scheme: dark;
   --bg-0: #0b0f14;
   --bg-1: #121821;
   --fg: #e6edf5;
   --muted: #8b9bb0;
   --accent: #3dd6c6;
+  --danger: #ff4c60;
   --border: #243041;
   --font-sans: "Segoe UI", "Helvetica Neue", sans-serif;
   --font-mono: "Cascadia Code", "Consolas", "Courier New", monospace;
   --motion: 160ms ease;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-0: #f4f7fb;
+  --bg-1: #ffffff;
+  --fg: #0b0f14;
+  --muted: #57606a;
+  --accent: #0d9488;
+  --danger: #cf222e;
+  --border: #d0d7de;
 }
 
 *,

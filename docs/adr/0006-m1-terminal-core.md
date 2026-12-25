@@ -21,7 +21,11 @@ M1 delivers PTY sessions, xterm.js rendering, tabs/splits, profiles, clipboard, 
 | Minimum Windows | **Windows 10 1809** (build **17763**). Primary target Windows 11. Refuse sessions on older builds. |
 | ConPTY shutdown | Drain output until EOF; close pseudoconsole on a **non-reader** thread (avoid `ClosePseudoConsole` deadlock). |
 | Settings | **JSONC** (`settings.json`) + JSON Schema (`spec/settings-1.schema.json`). Hot reload via directory watch. |
-| Keybindings | Windows Terminal style: **Ctrl+Shift+T/W** (etc.). Plain **Ctrl+W / Ctrl+T reach the shell**. macOS: **Cmd** replaces Ctrl+Shift for app shortcuts; **Ctrl always passes to the shell**. |
+| Keybindings | Windows Terminal style: **Ctrl+Shift+T/W** (etc.). Plain **Ctrl+W / Ctrl+T reach the shell**. macOS: **Cmd** replaces Ctrl+Shift for app shortcuts; plain **Ctrl** passes to the shell (except explicit Ctrl+… app chords such as resize). |
+| Search | **Ctrl+Shift+F** / **Cmd+F**; Enter next, Shift+Enter prev, Esc close. |
+| Themes | **dark** / **light** / **follow-OS**; default **follow-OS** (`appearance.theme: "system"`). |
+| Shell exit | Keep pane + `[process exited with code N]` / restart hint. Auto-close only if **exit code 0** and **`closeOnExit`** (default **off**). |
+| Splits | **Alt+Shift+=/-** (macOS **Cmd+D** / **Cmd+Shift+D**); **Alt+Arrow** focus; **Ctrl+Shift+Alt+Arrow** resize. |
 | Session restore | **Not in M1** — deferred to **M2**. |
 | Layout | Keep the **M0** tree; map logical M1 modules onto `apps/desktop/` and `crates/*` (see spec §2.2). |
 | Animation | CSS-only (`opacity` / `transform`); GSAP / Anime.js / Barba.js / Motion banned (ADR 0002). |
