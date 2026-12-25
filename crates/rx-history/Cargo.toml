@@ -1,0 +1,10 @@
+[package]
+name = "rx-history"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RXTerm V2 history crate (stub)"
+authors.workspace = true
+
+[dependencies]
+

@@ -1,0 +1,10 @@
+[package]
+name = "rx-shellint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RXTerm V2 shellint crate (stub)"
+authors.workspace = true
+
+[dependencies]
+

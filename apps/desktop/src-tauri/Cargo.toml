@@ -1,0 +1,28 @@
+[package]
+name = "rxterm-desktop"
+version.workspace = true
+description = "RXTerm V2 desktop shell (Tauri 2)"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "rxterm_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rx-pty = { path = "../../../crates/rx-pty" }
+rx-vt = { path = "../../../crates/rx-vt" }
+rx-shellint = { path = "../../../crates/rx-shellint" }
+rx-record = { path = "../../../crates/rx-record" }
+rx-redact = { path = "../../../crates/rx-redact" }
+rx-history = { path = "../../../crates/rx-history" }
+rx-export = { path = "../../../crates/rx-export" }
+rx-mcp = { path = "../../../crates/rx-mcp" }
+
