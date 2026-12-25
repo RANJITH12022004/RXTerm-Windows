@@ -1,0 +1,23 @@
+{
+  "cols": 10,
+  "rows": 4,
+  "cursor": {
+    "row": 1,
+    "col": 1,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "0123456789",
+    "X",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": []
+}

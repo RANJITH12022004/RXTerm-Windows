@@ -8,3 +8,16 @@ authors.workspace = true
 
 [dependencies]
 
+[dev-dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+proptest = "1"
+criterion = "0.5"
+
+[[bench]]
+name = "vt_throughput"
+harness = false
+
+[features]
+# Enables the product headless-VT fixture comparison once rx-vt implements it (M2).
+qa-vt-product = []

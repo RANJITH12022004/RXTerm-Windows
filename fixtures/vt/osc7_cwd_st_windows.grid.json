@@ -1,0 +1,29 @@
+{
+  "cols": 20,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 1,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    ">",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "osc7",
+      "payload": "7;file:///C:/Users/Ranjith%20D/src",
+      "terminator": "st"
+    }
+  ]
+}

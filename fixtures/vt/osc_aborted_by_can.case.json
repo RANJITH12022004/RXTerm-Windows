@@ -1,0 +1,5 @@
+{
+  "description": "OSC aborted by CAN (0x18)",
+  "cols": 10,
+  "rows": 3
+}

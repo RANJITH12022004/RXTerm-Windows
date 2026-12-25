@@ -1,0 +1,25 @@
+{
+  "cols": 10,
+  "rows": 6,
+  "cursor": {
+    "row": 5,
+    "col": 3,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "",
+    "r4",
+    "r5",
+    "r6",
+    "",
+    "end"
+  ],
+  "attrs": [],
+  "osc_events": []
+}

@@ -1,0 +1,73 @@
+{
+  "cols": 30,
+  "rows": 5,
+  "cursor": {
+    "row": 2,
+    "col": 15,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "red bold-green under-bg",
+    "orange truebg inv",
+    "it-strike plain",
+    "",
+    ""
+  ],
+  "attrs": [
+    {
+      "row": 0,
+      "col": 0,
+      "len": 4,
+      "fg": "1"
+    },
+    {
+      "row": 0,
+      "col": 4,
+      "len": 11,
+      "bold": true,
+      "fg": "2"
+    },
+    {
+      "row": 0,
+      "col": 15,
+      "len": 9,
+      "underline": true,
+      "bg": "4"
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "len": 7,
+      "fg": "i208"
+    },
+    {
+      "row": 1,
+      "col": 7,
+      "len": 7,
+      "fg": "i208",
+      "bg": "#0a141e"
+    },
+    {
+      "row": 1,
+      "col": 14,
+      "len": 3,
+      "inverse": true,
+      "fg": "i208",
+      "bg": "#0a141e"
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "len": 9,
+      "italic": true,
+      "strike": true
+    }
+  ],
+  "osc_events": []
+}

@@ -1,0 +1,48 @@
+{
+  "cols": 20,
+  "rows": 4,
+  "cursor": {
+    "row": 2,
+    "col": 0,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "$ echo hi",
+    "hi",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "osc133",
+      "payload": "133;A",
+      "terminator": "bel"
+    },
+    {
+      "offset": 10,
+      "kind": "osc133",
+      "payload": "133;B",
+      "terminator": "bel"
+    },
+    {
+      "offset": 25,
+      "kind": "osc133",
+      "payload": "133;C",
+      "terminator": "bel"
+    },
+    {
+      "offset": 39,
+      "kind": "osc133",
+      "payload": "133;D;0",
+      "terminator": "bel"
+    }
+  ]
+}

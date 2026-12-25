@@ -1,0 +1,32 @@
+{
+  "cols": 12,
+  "rows": 6,
+  "cursor": {
+    "row": 0,
+    "col": 4,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "abcd",
+    "",
+    "",
+    "",
+    "    X",
+    ""
+  ],
+  "attrs": [
+    {
+      "row": 4,
+      "col": 4,
+      "len": 1,
+      "fg": "1"
+    }
+  ],
+  "osc_events": []
+}

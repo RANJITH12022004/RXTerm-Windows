@@ -1,0 +1,5 @@
+{
+  "description": "16-colour, bright, 256-colour and truecolor SGR with bold/underline/inverse",
+  "cols": 30,
+  "rows": 5
+}

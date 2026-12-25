@@ -1,0 +1,36 @@
+{
+  "cols": 10,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 3,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "red",
+    "",
+    ""
+  ],
+  "attrs": [
+    {
+      "row": 0,
+      "col": 0,
+      "len": 3,
+      "fg": "1"
+    }
+  ],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "osc133",
+      "payload": "133;A",
+      "terminator": "aborted"
+    }
+  ]
+}

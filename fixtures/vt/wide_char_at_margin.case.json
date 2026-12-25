@@ -1,0 +1,5 @@
+{
+  "description": "Wide char that does not fit at the right margin wraps",
+  "cols": 10,
+  "rows": 3
+}

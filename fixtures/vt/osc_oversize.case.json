@@ -1,0 +1,5 @@
+{
+  "description": "Oversize OSC 7 payload (70 KiB) must be bounded and flagged",
+  "cols": 10,
+  "rows": 3
+}
