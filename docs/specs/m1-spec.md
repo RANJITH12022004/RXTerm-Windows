@@ -319,7 +319,7 @@ Base environment: inherit the app's environment, then apply:
 
 ### 4.1 xterm.js setup
 
-- Packages: `@xterm/xterm` and scoped addons (`@xterm/addon-webgl`, `@xterm/addon-canvas`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`, `@xterm/addon-unicode-graphemes` or `@xterm/addon-unicode11`, `@xterm/addon-clipboard`). Pin the current stable major in T01 and record it in an ADR. V1 used xterm.js 5.5.
+- Packages: `@xterm/xterm` and scoped addons (`@xterm/addon-webgl`, `@xterm/addon-canvas`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`, `@xterm/addon-unicode11`, `@xterm/addon-clipboard`). Pin **5.5.x** (ADR 0006). V1 used xterm.js 5.5. **WebGL context loss falls back to the DOM renderer.**
 - One `Terminal` instance per pane. Options: `scrollback` from settings (default 10,000 lines), `allowProposedApi` only where an addon requires it, `cursorBlink` from settings, `macOptionIsMeta` from settings, `rightClickSelectsWord` off, `windowsPty` option set on Windows with the detected build number so xterm.js applies its ConPTY compatibility handling. **Assumption:** the `windowsPty` option exists in the pinned version.
 - Unicode: grapheme clustering and correct widths for emoji and CJK through the unicode addon.
 
@@ -452,7 +452,7 @@ Notes:
 - V1 used Ctrl+Shift+T for settings; V2 uses it for a new tab, matching Windows Terminal and browsers. Settings open with Ctrl+, / Cmd+,.
 - Ctrl+Shift+B is reserved for bug capture (M4, proposed in plan-final).
 - The dispatcher runs in the capture phase before xterm.js, and uses `event.code` so layouts do not change bindings. Keys that are not bound app actions are passed to the terminal unchanged.
-- On macOS, Cmd-based bindings avoid conflicts with terminal control keys (`Cmd+T` / `Cmd+W`).
+- On macOS, **Cmd** replaces Ctrl+Shift for app shortcuts (`Cmd+T` / `Cmd+W`); **Ctrl always passes to the shell**.
 
 ### 5.3 Focus
 

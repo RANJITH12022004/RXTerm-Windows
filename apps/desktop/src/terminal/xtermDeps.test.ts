@@ -1,5 +1,5 @@
 /**
- * T01: pinned @xterm packages are declared and resolvable.
+ * M1: pinned @xterm packages are declared and resolvable.
  * Browser-only addons (webgl/canvas) are not constructed under jsdom.
  */
 import { createRequire } from "node:module";
@@ -11,7 +11,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
 
 const require = createRequire(import.meta.url);
@@ -25,7 +25,7 @@ const pinnedRuntime = [
   "@xterm/addon-webgl",
   "@xterm/addon-canvas",
   "@xterm/addon-search",
-  "@xterm/addon-unicode-graphemes",
+  "@xterm/addon-unicode11",
   "@xterm/addon-clipboard",
 ] as const;
 
@@ -37,7 +37,7 @@ describe("xterm M1 dependency pins", () => {
     expect(pkg.dependencies["@xterm/addon-webgl"]).toBe("0.18.0");
     expect(pkg.dependencies["@xterm/addon-canvas"]).toBe("0.7.0");
     expect(pkg.dependencies["@xterm/addon-search"]).toBe("0.15.0");
-    expect(pkg.dependencies["@xterm/addon-unicode-graphemes"]).toBe("0.4.0");
+    expect(pkg.dependencies["@xterm/addon-unicode11"]).toBe("0.8.0");
     expect(pkg.dependencies["@xterm/addon-clipboard"]).toBe("0.1.0");
     expect(pkg.devDependencies["@xterm/headless"]).toBe("5.5.0");
   });
@@ -54,7 +54,7 @@ describe("xterm M1 dependency pins", () => {
     expect(() => new FitAddon()).not.toThrow();
     expect(() => new SearchAddon()).not.toThrow();
     expect(() => new WebLinksAddon()).not.toThrow();
-    expect(() => new UnicodeGraphemesAddon()).not.toThrow();
+    expect(() => new Unicode11Addon()).not.toThrow();
     expect(() => new ClipboardAddon()).not.toThrow();
     term.dispose();
   });
