@@ -33,3 +33,9 @@ M1 delivers PTY sessions, xterm.js rendering, tabs/splits, profiles, clipboard, 
 - `crates/rx-pty` depends on `portable-pty` 0.9; trait and I/O land in subsequent M1 tasks.
 - Settings parsers must strip JSONC comments; the UI may rewrite without preserving comments.
 - CI continues to build and test on windows-latest, ubuntu-latest and macos-latest.
+
+## Coordination: VT API (do not conflict)
+
+Another engineer owns **`crates/rx-vt-api`**: the `VtView` trait (`feed` / `resize`, `line_at_mark`, `cursor_line`, `clean_text`, `scrollback_depth`, generation counter, etc.) and a `StubVt`, plus separate `rx-history` schema PRs into `v2`.
+
+M1 agents must **not** introduce a competing VT abstraction or crate name. The M0 stub `crates/rx-vt` stays untouched for headless behaviour; M2 implements `VtView` on the real headless model. If those PRs land on `v2` first, rebase this M1 stack onto updated `v2`.
