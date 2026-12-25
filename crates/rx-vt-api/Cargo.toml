@@ -1,0 +1,9 @@
+[package]
+name = "rx-vt-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless VT view contract for RXTerm V2 (types, VtView trait, StubVt)"
+authors.workspace = true
+
+[dependencies]
