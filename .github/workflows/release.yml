@@ -1,0 +1,152 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Least privilege: build jobs only need read. Publish gets write below.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis,msi
+            artifact_name: windows
+          - os: ubuntu-latest
+            bundles: appimage,deb
+            artifact_name: linux
+          - os: macos-latest
+            bundles: dmg
+            artifact_name: macos
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux WebKit / bundler deps
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # Ubuntu 24.04+ renamed libfuse2 → libfuse2t64; keep libfuse2 for 22.04.
+          FUSE_PKG=libfuse2
+          . /etc/os-release
+          if dpkg --compare-versions "${VERSION_ID}" ge "24.04"; then
+            FUSE_PKG=libfuse2t64
+          fi
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            "$FUSE_PKG"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build installers
+        working-directory: apps/desktop
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+        env:
+          CI: true
+
+      - name: Collect release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          # Tauri 2 writes platform bundles under target/release/bundle/
+          if [ -d target/release/bundle ]; then
+            find target/release/bundle -type f \( \
+              -name '*.exe' -o -name '*.msi' -o -name '*.nsis.zip' -o \
+              -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' -o \
+              -name '*.app.tar.gz' \
+            \) -print -exec cp -v {} dist-release/ \;
+          fi
+          # Fallback: copy any nsis/msi/appimage/deb/dmg nested paths
+          find target/release -maxdepth 4 -type f \( \
+            -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o \
+            -name '*.deb' -o -name '*.dmg' \
+          \) -print -exec cp -n {} dist-release/ \; || true
+          ls -la dist-release
+          test "$(find dist-release -type f | wc -l)" -gt 0
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rxterm-${{ matrix.artifact_name }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all OS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List assets
+        run: find release-assets -type f -print
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::GITHUB_TOKEN is missing; cannot publish a release. Grant contents:write to this workflow."
+            exit 1
+          fi
+          mapfile -t FILES < <(find release-assets -type f)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::No release assets were downloaded."
+            exit 1
+          fi
+          NOTES_FILE="$(mktemp)"
+          # Template is unindented markdown; avoid heredoc indent breaking lists.
+          sed "s/{{TAG}}/${TAG}/g" scripts/release-notes.template.md > "$NOTES_FILE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" "${FILES[@]}" \
+              --title "RXTerm ${TAG}" \
+              --notes-file "$NOTES_FILE"
+          fi

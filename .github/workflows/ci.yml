@@ -14,7 +14,79 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
+permissions:
+  contents: read
+
 jobs:
+  security-baseline:
+    name: Security baseline (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install cargo-audit and cargo-deny
+        run: cargo install cargo-audit cargo-deny --locked
+
+      - name: Install gitleaks
+        shell: bash
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          OS="$(uname -s)"
+          ARCH="$(uname -m)"
+          KIND="tar"
+          if [[ "$OS" == Linux ]]; then
+            ASSET="linux_x64"
+          elif [[ "$OS" == Darwin && "$ARCH" == arm64 ]]; then
+            ASSET="darwin_arm64"
+          elif [[ "$OS" == Darwin ]]; then
+            ASSET="darwin_x64"
+          else
+            # Windows (Git Bash / MSYS): uname looks like MINGW64_NT-10.0-...
+            ASSET="windows_x64"
+            KIND="zip"
+          fi
+          BASE="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          mkdir -p "$HOME/bin"
+          if [ "$KIND" = "zip" ]; then
+            curl -sSL -o /tmp/gitleaks.zip "${BASE}/gitleaks_${GITLEAKS_VERSION}_${ASSET}.zip"
+            unzip -o /tmp/gitleaks.zip -d /tmp gitleaks.exe
+            install -m 0755 /tmp/gitleaks.exe "$HOME/bin/gitleaks.exe"
+            echo "$HOME/bin" >> "$GITHUB_PATH"
+            "$HOME/bin/gitleaks.exe" version
+          else
+            curl -sSL -o /tmp/gitleaks.tgz "${BASE}/gitleaks_${GITLEAKS_VERSION}_${ASSET}.tar.gz"
+            tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+            install -m 0755 /tmp/gitleaks "$HOME/bin/gitleaks"
+            echo "$HOME/bin" >> "$GITHUB_PATH"
+            "$HOME/bin/gitleaks" version
+          fi
+
+      - name: Fixture tests (expect fail/pass)
+        shell: bash
+        run: bash scripts/security-baseline/run_fixture_tests.sh
+
+      - name: Security baseline (strict)
+        shell: bash
+        run: python3 scripts/security-baseline/check_security_baseline.py --repo . --strict
+
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
