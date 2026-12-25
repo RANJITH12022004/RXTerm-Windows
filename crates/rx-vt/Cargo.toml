@@ -1,0 +1,10 @@
+[package]
+name = "rx-vt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RXTerm V2 vt crate (stub)"
+authors.workspace = true
+
+[dependencies]
+
