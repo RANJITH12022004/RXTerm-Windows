@@ -19,6 +19,10 @@ Prepared 25 Dec 2026 (IST) for Ranjith Kumar Dasari. Project manager: Roxxie.
 4. **Settings format:** **JSON with comments (JSONC)**, plus a JSON Schema for editor autocomplete.
 5. **Repo layout:** keep the existing **M0** layout on `v2`. Map §2.1 paths onto it (see §2.2).
 6. **Ligatures:** off by default (§4.4).
+7. **Search:** open with `Ctrl+Shift+F` (Windows/Linux) / `Cmd+F` (macOS). In the search bar: **Enter** = next match, **Shift+Enter** = previous match, **Esc** = close and return focus to the pane (also F3 / Shift+F3 as aliases).
+8. **Themes:** built-in modes are **dark**, **light**, and **follow-OS**. Default is **follow-OS** (`appearance.theme: "system"`).
+9. **Shell exit UI:** keep the pane open by default. Show `[process exited with code N]` and `Enter to restart, Ctrl+Shift+W to close` (macOS: `Cmd+W` to close). Auto-close the pane **only** when the exit code is **0** and `terminal.closeOnExit` is **on** (default **off**).
+10. **Splits:** `Alt+Shift+=` side by side, `Alt+Shift+-` stacked; `Alt+Arrow` moves focus; `Ctrl+Shift+Alt+Arrow` resizes. On macOS: `Cmd+D` side by side, `Cmd+Shift+D` stacked (focus/resize chords are the same as Windows/Linux).
 
 ---
 
@@ -228,7 +232,9 @@ Per session:
 1. The waiter thread blocks on `Child::wait()`.
 2. The reader drains remaining output until EOF.
 3. The UI receives `session_exit { session_id, exit_code, signal }` **after** the last output bytes have been delivered, so the final lines are not lost.
-4. Behaviour after exit follows the setting `terminal.exitBehavior`: `close` (default; close the pane, and the tab if it was the last pane), `keep` (show "[process exited with code N]" and keep the scrollback), or `restart`.
+4. Behaviour after exit (PM decision §0 item 9):
+   - **Default:** keep the pane and scrollback. Append a status line `[process exited with code N]` and a hint `Enter to restart, Ctrl+Shift+W to close` (on macOS the close chord is `Cmd+W`). **Enter** (with the pane focused, search closed) restarts the session in that pane; the close keybinding closes the pane (and the tab if it was the last pane).
+   - **Auto-close:** close the pane automatically **only** when `exit_code === 0` **and** `terminal.closeOnExit` is `true`. Default for `closeOnExit` is **`false`**. Non-zero exits never auto-close.
 
 **Exit status mapping:** `portable-pty::ExitStatus` exposes `exit_code() -> u32`, `signal() -> Option<&str>` and `success()`. On Unix, report the signal name when the child was killed by a signal. On Windows, report the process exit code. Exit codes shown in the UI are informational in M1; per-command exit codes come from shell integration in M2.
 
@@ -413,10 +419,10 @@ Bindings are configurable (§9). Defaults follow Windows Terminal conventions. P
 | Close pane (or tab if last pane) | Ctrl+Shift+W | Cmd+W |
 | Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab | Cmd+Shift+] / Cmd+Shift+[ |
 | Go to tab 1–8, last tab | Alt+1…Alt+8, Alt+9 | Cmd+1…Cmd+9 |
-| Split right (side by side) | Alt+Shift+= or Ctrl+Shift+E (V1) | Cmd+D |
-| Split down (stacked) | Alt+Shift+- or Ctrl+Shift+D (V1) | Cmd+Shift+D |
-| Move focus between panes | Alt+Arrow | Cmd+Option+Arrow |
-| Resize pane | Alt+Shift+Arrow | Cmd+Ctrl+Arrow |
+| Split right (side by side) | Alt+Shift+= (Ctrl+Shift+E V1 alias) | Cmd+D |
+| Split down (stacked) | Alt+Shift+- (Ctrl+Shift+D V1 alias) | Cmd+Shift+D |
+| Move focus between panes | Alt+Arrow | Alt+Arrow |
+| Resize pane | Ctrl+Shift+Alt+Arrow | Ctrl+Shift+Alt+Arrow |
 | Zoom / unzoom pane | Ctrl+Shift+Z | Cmd+Shift+Enter |
 | Copy / paste | Ctrl+Shift+C / Ctrl+Shift+V | Cmd+C / Cmd+V |
 | Search | Ctrl+Shift+F | Cmd+F |
@@ -429,7 +435,7 @@ Notes:
 - V1 used Ctrl+Shift+T for settings; V2 uses it for a new tab, matching Windows Terminal and browsers. Settings open with Ctrl+, / Cmd+,.
 - Ctrl+Shift+B is reserved for bug capture (M4, proposed in plan-final).
 - The dispatcher runs in the capture phase before xterm.js, and uses `event.code` so layouts do not change bindings. Keys that are not bound app actions are passed to the terminal unchanged.
-- On macOS, **Cmd** replaces Ctrl+Shift for app shortcuts (`Cmd+T` / `Cmd+W`); **Ctrl always passes to the shell**.
+- On macOS, **Cmd** replaces Ctrl+Shift for app shortcuts (`Cmd+T` / `Cmd+W` / `Cmd+D` / `Cmd+Shift+D`); **plain Ctrl** always passes to the shell. Explicit multi-modifier app chords that include Ctrl (resize: `Ctrl+Shift+Alt+Arrow`) are still handled by the app.
 
 ### 5.3 Focus
 
@@ -568,10 +574,10 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
 ## 8. Search in scrollback
 
 - `@xterm/addon-search` on the focused pane.
-- Open with the search keybinding; a small search bar appears at the top right of the pane (CSS opacity/transform transition).
-- Features: incremental search as you type; next (Enter, F3) and previous (Shift+Enter, Shift+F3); match case toggle; whole word toggle; regex toggle; match count and current index ("3/17"); highlight all matches with theme colours (`searchMatch`, `searchMatchActive`).
+- Open with the search keybinding (`Ctrl+Shift+F` / `Cmd+F`); a small search bar appears at the top right of the pane (CSS opacity/transform transition).
+- Features: incremental search as you type; **Enter** = next match, **Shift+Enter** = previous match (aliases: F3 / Shift+F3); match case toggle; whole word toggle; regex toggle; match count and current index ("3/17"); highlight all matches with theme colours (`searchMatch`, `searchMatchActive`).
 - Search covers scrollback plus the visible screen, including the alternate screen while it is active.
-- Escape closes the bar, clears decorations and returns focus to the pane.
+- **Escape** closes the bar, clears decorations and returns focus to the pane.
 - Search state is per pane and remembered while the pane lives.
 - Limits: regex errors show an inline message and do not throw. Very large scrollbacks must not freeze typing; cap highlight decorations (addon option).
 - Tests: unit tests for the search bar state; fixture test that writes known lines and asserts match counts through the addon API.
@@ -606,7 +612,7 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
     "term": "xterm-256color",
     "cursorStyle": "block",          // block | underline | bar
     "cursorBlink": false,
-    "exitBehavior": "close",         // close | keep | restart
+    "closeOnExit": false,            // auto-close pane only when exit_code === 0 and this is true
     "confirmCloseRunning": true,
     "splitInheritsCwd": true,
     "bell": "none",                  // none | visual
@@ -623,7 +629,7 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
   },
   "rendering": { "renderer": "auto" }, // auto | webgl | canvas | dom
   "appearance": {
-    "theme": "rx-dark",
+    "theme": "system",               // system (follow-OS, default) | dark | light | theme id
     "opacity": 1.0,
     "padding": 8,
     "tabBarPosition": "top",
@@ -722,16 +728,17 @@ Validation: colours are `#rgb`, `#rrggbb` or `#rrggbbaa`; missing colours fall b
 
 ### 10.2 Built-in themes
 
-- `rx-dark` (default), `rx-light`.
+- User-facing modes (PM decision): **`dark`**, **`light`**, **`system`** (follow-OS). Default is **`system`**.
+- Built-in palettes: `rx-dark` (used when mode is `dark`, or when `system` resolves to dark), `rx-light` (used when mode is `light`, or when `system` resolves to light).
 - V1 themes: `hacker`, `matrix`, `ember`, `arctic`, `violet`. Port their palettes from V1 CSS where they can be read. Keeping V1's "hacker" theme remains optional until a separate product decision; include them as optional built-ins for now.
 - Familiar palettes for comparison: `campbell` (Windows Terminal default), `solarized-dark`, `solarized-light`. Check licences before bundling.
 
 ### 10.3 Applying themes and CSS-only transitions
 
-- The theme engine sets CSS custom properties on `:root` and calls `terminal.options.theme = ...` for each pane.
+- The theme engine sets CSS custom properties on `:root` (and `color-scheme`) and calls `terminal.options.theme = ...` for each pane.
 - Theme changes animate with a CSS transition on UI colours (background, border, text) of 150–200 ms. Terminal cell colours change immediately, because xterm.js draws them on canvas/WebGL and CSS cannot transition them. Do not animate terminal content.
 - `prefers-reduced-motion: reduce` or `appearance.reduceMotion: always` disables transitions.
-- Follow OS light/dark mode only if `appearance.theme` is `system` (optional).
+- When `appearance.theme` is `system` (default), follow `prefers-color-scheme` and update live when the OS scheme changes.
 - No GSAP, Anime.js, Barba.js or Motion. CI checks the lockfiles.
 
 ### 10.4 Theme tests
@@ -807,8 +814,9 @@ Each step is checkable. Record evidence (screenshots, logs, benchmark JSON). Ste
 | C7 | Open 5 tabs (Ctrl+Shift+T / Cmd+T). Switch, reorder, rename. | Correct behaviour. |
 | C8 | Nested splits, focus, resize, zoom. | Nested splits and zoom work. |
 | C9 | Close panes until last, then close. | Collapse and focus rules hold. |
-| C10 | `exit` the shell. | Pane closes (default); child gone. |
-| C11 | `exit 3` with `exitBehavior: keep`. | Pane stays; shows exit code 3. |
+| C10 | `exit` with code 0 and `closeOnExit: false` (default). | Pane stays; shows exit code 0 and restart/close hint. |
+| C11 | `exit 3` (any `closeOnExit`). | Pane stays; shows exit code 3; Enter restarts; close chord closes. |
+| C11b | `exit` with code 0 and `closeOnExit: true`. | Pane auto-closes (tab closes if last pane). |
 | C12 | Select, copy, paste into another app. | Clipboard correct; wrapped lines joined. |
 | C13 | Paste a single line. | Appears; not executed. |
 | C14 | Paste three lines without bracketed paste. | Warning dialog; Cancel / one-line / Paste work. |
