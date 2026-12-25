@@ -1,12 +1,11 @@
 /**
- * xterm.js renderer selection: WebGL → canvas → DOM.
- * On WebGL context loss, fall back to the DOM renderer (QA).
+ * xterm.js renderer selection: WebGL first, DOM on context loss or no WebGL2.
+ * Canvas addon is not used (deprecated; removed in xterm 6).
  */
 import type { Terminal } from "@xterm/xterm";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { CanvasAddon } from "@xterm/addon-canvas";
 
-export type RendererKind = "webgl" | "canvas" | "dom";
+export type RendererKind = "webgl" | "dom";
 export type RendererPreference = "auto" | RendererKind;
 
 export interface RendererHandle {
@@ -25,9 +24,7 @@ export async function attachRenderer(
   preference: RendererPreference = "auto",
 ): Promise<RendererHandle> {
   const order: RendererKind[] =
-    preference === "auto"
-      ? ["webgl", "canvas", "dom"]
-      : [preference];
+    preference === "auto" ? ["webgl", "dom"] : [preference];
 
   let lastError: unknown;
   for (const kind of order) {
@@ -45,24 +42,20 @@ async function loadKind(term: Terminal, kind: RendererKind): Promise<RendererHan
     return { kind: "dom", dispose: () => undefined };
   }
 
-  if (kind === "canvas") {
-    const addon = new CanvasAddon();
-    term.loadAddon(addon);
-    return {
-      kind: "canvas",
-      dispose: () => addon.dispose(),
-    };
-  }
-
   const addon = new WebglAddon();
   let retries = 0;
   let disposed = false;
-  let active: RendererHandle = {
+  const active: RendererHandle = {
     kind: "webgl",
     dispose: () => {
       disposed = true;
       addon.dispose();
     },
+  };
+
+  const fallToDom = () => {
+    active.kind = "dom";
+    active.dispose = () => undefined;
   };
 
   addon.onContextLoss(() => {
@@ -72,9 +65,7 @@ async function loadKind(term: Terminal, kind: RendererKind): Promise<RendererHan
     } catch {
       // ignore
     }
-    // QA: fall back to DOM renderer on context loss.
-    active.kind = "dom";
-    active.dispose = () => undefined;
+    fallToDom();
 
     if (retries < MAX_WEBGL_RETRIES) {
       retries += 1;
@@ -94,12 +85,10 @@ async function loadKind(term: Terminal, kind: RendererKind): Promise<RendererHan
             } catch {
               // ignore
             }
-            active.kind = "dom";
-            active.dispose = () => undefined;
+            fallToDom();
           });
         } catch {
-          active.kind = "dom";
-          active.dispose = () => undefined;
+          fallToDom();
         }
       }, 5000);
     }

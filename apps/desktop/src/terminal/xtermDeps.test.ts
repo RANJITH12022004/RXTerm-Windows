@@ -1,6 +1,6 @@
 /**
  * M1: pinned @xterm packages are declared and resolvable.
- * Browser-only addons (webgl/canvas) are not constructed under jsdom.
+ * No canvas addon (deprecated; removed in xterm 6). WebGL → DOM only.
  */
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -23,7 +23,6 @@ const pinnedRuntime = [
   "@xterm/addon-fit",
   "@xterm/addon-web-links",
   "@xterm/addon-webgl",
-  "@xterm/addon-canvas",
   "@xterm/addon-search",
   "@xterm/addon-unicode11",
   "@xterm/addon-clipboard",
@@ -32,10 +31,10 @@ const pinnedRuntime = [
 const pinnedDev = ["@xterm/headless"] as const;
 
 describe("xterm M1 dependency pins", () => {
-  it("pins expected package versions in package.json", () => {
+  it("pins expected package versions and omits canvas", () => {
     expect(pkg.dependencies["@xterm/xterm"]).toBe("5.5.0");
     expect(pkg.dependencies["@xterm/addon-webgl"]).toBe("0.18.0");
-    expect(pkg.dependencies["@xterm/addon-canvas"]).toBe("0.7.0");
+    expect(pkg.dependencies["@xterm/addon-canvas"]).toBeUndefined();
     expect(pkg.dependencies["@xterm/addon-search"]).toBe("0.15.0");
     expect(pkg.dependencies["@xterm/addon-unicode11"]).toBe("0.8.0");
     expect(pkg.dependencies["@xterm/addon-clipboard"]).toBe("0.1.0");

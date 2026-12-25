@@ -13,11 +13,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate:rxs": "node ../../scripts/validate-rxs.mjs",
-    "check:deps": "node ../../scripts/check-no-forbidden-deps.mjs"
+    "check:deps": "node ../../scripts/check-no-forbidden-deps.mjs",
+    "check:test-hooks-stripped": "node ../../scripts/check-test-hooks-stripped.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
-    "@xterm/addon-canvas": "0.7.0",
     "@xterm/addon-clipboard": "0.1.0",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/addon-search": "0.15.0",

@@ -21,8 +21,11 @@ Prepared 25 Dec 2026 (IST) for Ranjith Kumar Dasari. Project manager: Roxxie.
 6. **Ligatures:** off by default (§4.4).
 7. **Search:** open with `Ctrl+Shift+F` (Windows/Linux) / `Cmd+F` (macOS). In the search bar: **Enter** = next match, **Shift+Enter** = previous match, **Esc** = close and return focus to the pane (also F3 / Shift+F3 as aliases).
 8. **Themes:** built-in modes are **dark**, **light**, and **follow-OS**. Default is **follow-OS** (`appearance.theme: "system"`).
-9. **Shell exit UI:** keep the pane open by default. Show `[process exited with code N]` and `Enter to restart, Ctrl+Shift+W to close` (macOS: `Cmd+W` to close). Auto-close the pane **only** when the exit code is **0** and `terminal.closeOnExit` is **on** (default **off**).
-10. **Splits:** `Alt+Shift+=` side by side, `Alt+Shift+-` stacked; `Alt+Arrow` moves focus; `Ctrl+Shift+Alt+Arrow` resizes. On macOS: `Cmd+D` side by side, `Cmd+Shift+D` stacked (focus/resize chords are the same as Windows/Linux).
+9. **Shell exit UI:** `terminal.exitBehavior` = **`keepOpen`** (default) | **`closeOnSuccess`** | **`close`**. Default keepOpen shows `[process exited with code N]` and `Enter to restart, Ctrl+Shift+W to close` (macOS: `Cmd+W`). `closeOnSuccess` auto-closes only when exit code is 0; `close` always auto-closes.
+10. **Splits / focus / resize:** `Alt+Shift+=` side by side, `Alt+Shift+-` stacked. Focus: **Ctrl+Alt+Arrow** on Windows/Linux (plain **Alt+Arrow** must reach the shell); **Cmd+Option+Arrow** on macOS. Resize: **Ctrl+Shift+Alt+Arrow** (Win/Linux); **Cmd+Ctrl+Arrow** (macOS). macOS splits: **Cmd+D** / **Cmd+Shift+D**. All remappable in settings.
+11. **Renderer:** **WebGL → DOM** (no canvas addon; deprecated and removed in xterm 6). Context loss or missing WebGL2 falls back to DOM.
+12. **Pane auto-name:** `"<shell> · <cwd basename>"` (home → `~`); duplicates get ` (2)`, ` (3)`. User rename sticks. M1 uses the starting cwd; live updates on `cd` arrive in M2 with shell integration.
+13. **Test hooks:** expose `window.__RXTERM_TEST__` and the `data-testid` contract only in DEV/test builds; strip from release and assert in CI (see `docs/TEST-HOOKS.md`).
 
 ---
 
@@ -63,7 +66,7 @@ Bixxie's M1 acceptance criteria add: "no GSAP/Anime/Barba in dependency tree; co
 | Area | M1 deliverable |
 |---|---|
 | PTY | `crates/rx-pty` wrapping `portable-pty` 0.9: spawn, resize, I/O, shutdown, exit status, env and cwd, on ConPTY (Windows) and openpty (Linux, macOS) |
-| Rendering | xterm.js with the WebGL addon, falling back to canvas and then DOM; fit, unicode grapheme, web-links, search and clipboard addons |
+| Rendering | xterm.js with the WebGL addon, falling back to DOM (no canvas); fit, unicode11, web-links, search and clipboard addons |
 | IPC | Binary PTY output over a Tauri 2 `Channel`, batched; input through commands; credit-based backpressure |
 | Layout | Tabs, nested horizontal and vertical splits, focus movement, drag reorder |
 | Profiles | Auto-detected shell profiles per OS, plus custom profiles |
@@ -100,7 +103,7 @@ M1 assumes M0 delivered: the Tauri 2 + React 19 + TypeScript + Vite skeleton, th
 │  React 19 + TS + Vite, Zustand                   │                           │
 │   ├─ TabBar, SplitTree, PaneView                 │  ├─ session manager       │
 │   ├─ xterm.js per pane                           │  │   (sessions, profiles) │
-│   │   + webgl / canvas, fit, search,             │  ├─ rx-pty                │
+│   │   + webgl → DOM, fit, search,                │  ├─ rx-pty                │
 │   │     web-links, unicode-graphemes, clipboard  │  │   portable-pty 0.9      │
 │   ├─ OutputPump (batching, credits)  ◄───────────┼──┤   ConPTY / openpty      │
 │   ├─ Keybinding dispatcher                       │  ├─ output fan-out        │
@@ -232,9 +235,10 @@ Per session:
 1. The waiter thread blocks on `Child::wait()`.
 2. The reader drains remaining output until EOF.
 3. The UI receives `session_exit { session_id, exit_code, signal }` **after** the last output bytes have been delivered, so the final lines are not lost.
-4. Behaviour after exit (PM decision §0 item 9):
-   - **Default:** keep the pane and scrollback. Append a status line `[process exited with code N]` and a hint `Enter to restart, Ctrl+Shift+W to close` (on macOS the close chord is `Cmd+W`). **Enter** (with the pane focused, search closed) restarts the session in that pane; the close keybinding closes the pane (and the tab if it was the last pane).
-   - **Auto-close:** close the pane automatically **only** when `exit_code === 0` **and** `terminal.closeOnExit` is `true`. Default for `closeOnExit` is **`false`**. Non-zero exits never auto-close.
+4. Behaviour after exit follows `terminal.exitBehavior` (PM decision §0 item 9):
+   - **`keepOpen` (default):** keep the pane and scrollback. Append `[process exited with code N]` and `Enter to restart, Ctrl+Shift+W to close` (macOS: `Cmd+W`). **Enter** restarts; the close keybinding closes the pane (and the tab if last pane).
+   - **`closeOnSuccess`:** auto-close only when `exit_code === 0`; otherwise same as keepOpen.
+   - **`close`:** always auto-close the pane after exit.
 
 **Exit status mapping:** `portable-pty::ExitStatus` exposes `exit_code() -> u32`, `signal() -> Option<&str>` and `success()`. On Unix, report the signal name when the child was killed by a signal. On Windows, report the process exit code. Exit codes shown in the UI are informational in M1; per-command exit codes come from shell integration in M2.
 
@@ -302,20 +306,19 @@ Base environment: inherit the app's environment, then apply:
 
 ### 4.1 xterm.js setup
 
-- Packages: `@xterm/xterm` and scoped addons (`@xterm/addon-webgl`, `@xterm/addon-canvas`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`, `@xterm/addon-unicode11`, `@xterm/addon-clipboard`). Pin **5.5.x** (ADR 0006). V1 used xterm.js 5.5. **WebGL context loss falls back to the DOM renderer.**
+- Packages: `@xterm/xterm` and scoped addons (`@xterm/addon-webgl`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`, `@xterm/addon-unicode11`, `@xterm/addon-clipboard`). **Do not use `@xterm/addon-canvas`** (deprecated; removed in xterm 6). Pin **5.5.x** (ADR 0006). V1 used xterm.js 5.5. **WebGL context loss or missing WebGL2 falls back to the DOM renderer.**
 - One `Terminal` instance per pane. Options: `scrollback` from settings (default 10,000 lines), `allowProposedApi` only where an addon requires it, `cursorBlink` from settings, `macOptionIsMeta` from settings, `rightClickSelectsWord` off, `windowsPty` option set on Windows with the detected build number so xterm.js applies its ConPTY compatibility handling. **Assumption:** the `windowsPty` option exists in the pinned version.
 - Unicode: grapheme clustering and correct widths for emoji and CJK through the unicode addon.
 
 ### 4.2 Renderer selection and fallback
 
-Order: **WebGL → canvas → DOM**.
+Order: **WebGL → DOM** (no canvas).
 
-1. If `rendering.renderer` is `auto` (default), try `WebglAddon`.
-2. If loading WebGL throws (no WebGL2, blocked GPU, software rendering failure), try `CanvasAddon`. **Assumption:** `@xterm/addon-canvas` is available and maintained for the pinned xterm.js version; if not, skip straight to DOM.
-3. If canvas fails, use the built-in DOM renderer.
-4. On `WebglAddon.onContextLoss`: dispose the WebGL addon and fall back to canvas (or DOM). Retry WebGL once after a delay (for example 5 s) if the loss looks transient, at most 3 times per pane lifetime, to avoid loops.
-5. Show the active renderer in the status area or in "About / Diagnostics", so benchmark runs can record it.
-6. Settings can force `webgl`, `canvas` or `dom`.
+1. Try `WebglAddon` first (default for `rendering.renderer: "auto"`).
+2. If loading WebGL throws (no WebGL2, blocked GPU, software rendering failure), use the built-in DOM renderer.
+3. On `WebglAddon.onContextLoss`: dispose the WebGL addon and fall back to **DOM**. Retry WebGL once after a delay (for example 5 s) if the loss looks transient, at most 3 times per pane lifetime, to avoid loops.
+4. Surface the active renderer in diagnostics (status bar or about dialog) and via `window.__RXTERM_TEST__.getActiveRenderer` in DEV/test builds.
+5. Settings can force `webgl` or `dom`.
 
 Hidden panes (inactive tabs) may release their WebGL context to stay under the browser's context limit (commonly around 16 per page). Inactive tabs keep their `Terminal` and buffer but can drop the renderer addon and restore it on activation. Test with 10 tabs and several splits.
 
@@ -421,8 +424,8 @@ Bindings are configurable (§9). Defaults follow Windows Terminal conventions. P
 | Go to tab 1–8, last tab | Alt+1…Alt+8, Alt+9 | Cmd+1…Cmd+9 |
 | Split right (side by side) | Alt+Shift+= (Ctrl+Shift+E V1 alias) | Cmd+D |
 | Split down (stacked) | Alt+Shift+- (Ctrl+Shift+D V1 alias) | Cmd+Shift+D |
-| Move focus between panes | Alt+Arrow | Alt+Arrow |
-| Resize pane | Ctrl+Shift+Alt+Arrow | Ctrl+Shift+Alt+Arrow |
+| Move focus between panes | Ctrl+Alt+Arrow | Cmd+Option+Arrow |
+| Resize pane | Ctrl+Shift+Alt+Arrow | Cmd+Ctrl+Arrow |
 | Zoom / unzoom pane | Ctrl+Shift+Z | Cmd+Shift+Enter |
 | Copy / paste | Ctrl+Shift+C / Ctrl+Shift+V | Cmd+C / Cmd+V |
 | Search | Ctrl+Shift+F | Cmd+F |
@@ -435,7 +438,7 @@ Notes:
 - V1 used Ctrl+Shift+T for settings; V2 uses it for a new tab, matching Windows Terminal and browsers. Settings open with Ctrl+, / Cmd+,.
 - Ctrl+Shift+B is reserved for bug capture (M4, proposed in plan-final).
 - The dispatcher runs in the capture phase before xterm.js, and uses `event.code` so layouts do not change bindings. Keys that are not bound app actions are passed to the terminal unchanged.
-- On macOS, **Cmd** replaces Ctrl+Shift for app shortcuts (`Cmd+T` / `Cmd+W` / `Cmd+D` / `Cmd+Shift+D`); **plain Ctrl** always passes to the shell. Explicit multi-modifier app chords that include Ctrl (resize: `Ctrl+Shift+Alt+Arrow`) are still handled by the app.
+- On macOS, **Cmd** replaces Ctrl+Shift for app shortcuts (`Cmd+T` / `Cmd+W` / `Cmd+D` / `Cmd+Shift+D`); **plain Ctrl** always passes to the shell. Focus uses **Cmd+Option+Arrow**; resize uses **Cmd+Ctrl+Arrow**. On Windows/Linux, plain **Alt+Arrow** must reach the shell (word-jump); pane focus is **Ctrl+Alt+Arrow**.
 
 ### 5.3 Focus
 
@@ -612,7 +615,7 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
     "term": "xterm-256color",
     "cursorStyle": "block",          // block | underline | bar
     "cursorBlink": false,
-    "closeOnExit": false,            // auto-close pane only when exit_code === 0 and this is true
+    "exitBehavior": "keepOpen",      // keepOpen | closeOnSuccess | close
     "confirmCloseRunning": true,
     "splitInheritsCwd": true,
     "bell": "none",                  // none | visual
@@ -627,7 +630,7 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
     "letterSpacing": 0,
     "ligatures": false
   },
-  "rendering": { "renderer": "auto" }, // auto | webgl | canvas | dom
+  "rendering": { "renderer": "auto" }, // auto | webgl | dom
   "appearance": {
     "theme": "system",               // system (follow-OS, default) | dark | light | theme id
     "opacity": 1.0,
@@ -744,7 +747,7 @@ Validation: colours are `#rgb`, `#rrggbb` or `#rrggbbaa`; missing colours fall b
 ### 10.4 Theme tests
 
 - Unit: validation, fallback, mapping to xterm theme and CSS variables.
-- Visual/manual: switch themes in each renderer (WebGL, canvas, DOM) and confirm colours, selection and search highlights update.
+- Visual/manual: switch themes in each renderer (WebGL, DOM) and confirm colours, selection and search highlights update.
 
 ---
 
@@ -814,9 +817,10 @@ Each step is checkable. Record evidence (screenshots, logs, benchmark JSON). Ste
 | C7 | Open 5 tabs (Ctrl+Shift+T / Cmd+T). Switch, reorder, rename. | Correct behaviour. |
 | C8 | Nested splits, focus, resize, zoom. | Nested splits and zoom work. |
 | C9 | Close panes until last, then close. | Collapse and focus rules hold. |
-| C10 | `exit` with code 0 and `closeOnExit: false` (default). | Pane stays; shows exit code 0 and restart/close hint. |
-| C11 | `exit 3` (any `closeOnExit`). | Pane stays; shows exit code 3; Enter restarts; close chord closes. |
-| C11b | `exit` with code 0 and `closeOnExit: true`. | Pane auto-closes (tab closes if last pane). |
+| C10 | `exit` with code 0 and `exitBehavior: keepOpen` (default). | Pane stays; shows exit code 0 and restart/close hint. |
+| C11 | `exit 3` with `keepOpen` or `closeOnSuccess`. | Pane stays; shows exit code 3; Enter restarts; close chord closes. |
+| C11b | `exit` with code 0 and `exitBehavior: closeOnSuccess`. | Pane auto-closes (tab closes if last pane). |
+| C11c | `exit 3` with `exitBehavior: close`. | Pane auto-closes regardless of code. |
 | C12 | Select, copy, paste into another app. | Clipboard correct; wrapped lines joined. |
 | C13 | Paste a single line. | Appears; not executed. |
 | C14 | Paste three lines without bracketed paste. | Warning dialog; Cancel / one-line / Paste work. |
@@ -828,8 +832,8 @@ Each step is checkable. Record evidence (screenshots, logs, benchmark JSON). Ste
 | C20 | Invalid JSONC in settings.json. | Banner with location; last good settings kept. |
 | C21 | Out-of-range value (`"font.size": 500`). | Default used; banner lists key. |
 | C22 | Switch built-in themes. | Colours update; reduced motion disables transition. |
-| C23 | Force `dom` / `canvas` / `webgl`. | Each draws; diagnostics show renderer. |
-| C24 | Simulate WebGL context loss (manual). | Falls back; content kept. |
+| C23 | Force `dom` / `webgl`. | Each draws; diagnostics show renderer. |
+| C24 | Simulate WebGL context loss (manual / `__RXTERM_TEST__`). | Falls back to DOM; content kept. |
 | C25 | Enable ligatures with Fira Code. | Ligatures via DOM renderer; note shown. |
 | C26 | Start missing-executable profile. | Inline error; other panes fine. |
 | C27 | 10 tabs, 1 hour. | No crash; memory within §12. |

@@ -1,21 +1,37 @@
 /**
- * Shell-exit UI policy (M1 PM decision):
- * keep the pane by default; auto-close only when exit_code === 0 AND closeOnExit.
+ * Shell-exit UI policy (M1):
+ * terminal.exitBehavior = "keepOpen" (default) | "closeOnSuccess" | "close"
  */
 
 import type { PlatformKind } from "../keybindings/defaults";
 
+export type ExitBehavior = "keepOpen" | "closeOnSuccess" | "close";
+
+export const DEFAULT_EXIT_BEHAVIOR: ExitBehavior = "keepOpen";
+
 export interface ExitPolicyInput {
   exitCode: number;
-  /** Setting terminal.closeOnExit; default false. */
-  closeOnExit?: boolean;
+  /** Setting terminal.exitBehavior; default keepOpen. */
+  exitBehavior?: ExitBehavior;
 }
 
 export type ExitDisposition = "auto-close" | "keep";
 
+export function parseExitBehavior(value: unknown): ExitBehavior {
+  if (value === "keepOpen" || value === "closeOnSuccess" || value === "close") {
+    return value;
+  }
+  // Legacy aliases from earlier wording.
+  if (value === true || value === "closeOnExit") return "closeOnSuccess";
+  if (value === false) return "keepOpen";
+  return DEFAULT_EXIT_BEHAVIOR;
+}
+
 export function shouldAutoClosePane(input: ExitPolicyInput): boolean {
-  const closeOnExit = input.closeOnExit === true;
-  return closeOnExit && input.exitCode === 0;
+  const behavior = input.exitBehavior ?? DEFAULT_EXIT_BEHAVIOR;
+  if (behavior === "close") return true;
+  if (behavior === "closeOnSuccess") return input.exitCode === 0;
+  return false;
 }
 
 export function exitDisposition(input: ExitPolicyInput): ExitDisposition {
@@ -35,7 +51,6 @@ export function formatExitBanner(exitCode: number, platform: PlatformKind): stri
   return `${formatExitStatusLine(exitCode)}\n${formatExitHint(platform)}`;
 }
 
-/** Mark a leaf session as exited (caller updates the split tree). */
 export function markSessionExited<T extends { state: string; exitCode?: number }>(
   session: T,
   exitCode: number,

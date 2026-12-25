@@ -4,21 +4,58 @@ import {
   countLeaves,
   createLeaf,
   createTab,
+  cwdBasename,
+  renameLeaf,
   splitLeaf,
+  uniquifyPaneName,
   updateLeafCwd,
 } from "./splitModel";
 
 describe("splitModel", () => {
-  it("auto-names panes from shell and cwd", () => {
-    expect(autoPaneTitle("pwsh", "C:\\Users\\ranjith\\proj")).toBe("pwsh — proj");
-    expect(autoPaneTitle("zsh", "/tmp")).toBe("zsh — tmp");
+  it("auto-names panes as shell · cwd basename (home → ~)", () => {
+    expect(autoPaneTitle("pwsh", "C:\\Users\\ranjith\\RXTerm")).toBe("pwsh · RXTerm");
+    expect(autoPaneTitle("zsh", "/tmp")).toBe("zsh · tmp");
     expect(autoPaneTitle("bash")).toBe("bash");
+    expect(cwdBasename("/Users/ranjith", "/Users/ranjith")).toBe("~");
+    expect(autoPaneTitle("pwsh", "C:\\Users\\ranjith", "C:\\Users\\ranjith")).toBe("pwsh · ~");
+  });
+
+  it("deduplicates pane names", () => {
+    expect(uniquifyPaneName("pwsh · RXTerm", [])).toBe("pwsh · RXTerm");
+    expect(uniquifyPaneName("pwsh · RXTerm", ["pwsh · RXTerm"])).toBe("pwsh · RXTerm (2)");
+    expect(
+      uniquifyPaneName("pwsh · RXTerm", ["pwsh · RXTerm", "pwsh · RXTerm (2)"]),
+    ).toBe("pwsh · RXTerm (3)");
+  });
+
+  it("keeps a user rename stuck when cwd updates", () => {
+    const leaf = createLeaf("default", "pwsh", "C:\\old");
+    let root = renameLeaf(leaf, leaf.id, "Work");
+    root = updateLeafCwd(root, leaf.id, "C:\\Users\\ranjith\\src");
+    expect(root.kind).toBe("leaf");
+    if (root.kind === "leaf") {
+      expect(root.session.customName).toBe("Work");
+      expect(root.session.title).toBe("Work");
+      expect(root.session.cwd).toBe("C:\\Users\\ranjith\\src");
+    }
+  });
+
+  it("does not refresh auto name on cwd change by default (M1)", () => {
+    const leaf = createLeaf("default", "pwsh", "C:\\old");
+    const next = updateLeafCwd(leaf, leaf.id, "C:\\Users\\ranjith\\src");
+    expect(next.kind).toBe("leaf");
+    if (next.kind === "leaf") {
+      expect(next.session.title).toBe("pwsh · old");
+      expect(next.session.cwd).toBe("C:\\Users\\ranjith\\src");
+    }
   });
 
   it("allows nested splits", () => {
     const a = createLeaf("default", "bash", "/home");
     const tab = createTab(a);
-    const b = createLeaf("default", "bash", "/tmp");
+    const b = createLeaf("default", "bash", "/tmp", undefined, {
+      existingTitles: [a.session.title],
+    });
     let root = splitLeaf(tab.root, a.id, "row", b);
     expect(countLeaves(root)).toBe(2);
 
@@ -26,14 +63,5 @@ describe("splitModel", () => {
     root = splitLeaf(root, b.id, "column", c);
     expect(countLeaves(root)).toBe(3);
     expect(root.kind).toBe("split");
-  });
-
-  it("updates title when cwd changes", () => {
-    const leaf = createLeaf("default", "pwsh", "C:\\old");
-    const next = updateLeafCwd(leaf, leaf.id, "C:\\Users\\ranjith\\src");
-    expect(next.kind).toBe("leaf");
-    if (next.kind === "leaf") {
-      expect(next.session.title).toBe("pwsh — src");
-    }
   });
 });

@@ -91,6 +91,13 @@ jobs:
       - name: Validate RXS sample against schema
         run: npm run validate:rxs
 
+      - name: Production build (for hook strip check)
+        run: npm run build
+
+      - name: Assert test hooks stripped from release bundle
+        working-directory: ${{ github.workspace }}
+        run: node scripts/check-test-hooks-stripped.mjs
+
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

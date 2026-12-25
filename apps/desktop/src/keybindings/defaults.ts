@@ -1,7 +1,10 @@
 /**
  * Default keybindings (M1 / Windows Terminal style).
- * macOS: Cmd replaces Ctrl+Shift for common app shortcuts; plain Ctrl reaches the shell.
- * Explicit Ctrl+… app chords (e.g. resize) still match when the chord declares ctrl.
+ *
+ * Focus: Ctrl+Alt+Arrow (Win/Linux — Alt+Arrow must reach the shell);
+ *        Cmd+Option+Arrow (macOS).
+ * Resize: Ctrl+Shift+Alt+Arrow (Win/Linux); Cmd+Ctrl+Arrow (macOS).
+ * Splits: Alt+Shift+=/- (Win/Linux); Cmd+D / Cmd+Shift+D (macOS).
  */
 
 export type KeyAction =
@@ -52,24 +55,7 @@ export function detectPlatform(
   return "linux";
 }
 
-const focusArrows: Record<"focusLeft" | "focusRight" | "focusUp" | "focusDown", KeyChord[]> = {
-  focusLeft: [{ code: "ArrowLeft", alt: true }],
-  focusRight: [{ code: "ArrowRight", alt: true }],
-  focusUp: [{ code: "ArrowUp", alt: true }],
-  focusDown: [{ code: "ArrowDown", alt: true }],
-};
-
-const resizeArrows: Record<
-  "resizeLeft" | "resizeRight" | "resizeUp" | "resizeDown",
-  KeyChord[]
-> = {
-  resizeLeft: [{ code: "ArrowLeft", ctrl: true, shift: true, alt: true }],
-  resizeRight: [{ code: "ArrowRight", ctrl: true, shift: true, alt: true }],
-  resizeUp: [{ code: "ArrowUp", ctrl: true, shift: true, alt: true }],
-  resizeDown: [{ code: "ArrowDown", ctrl: true, shift: true, alt: true }],
-};
-
-/** Default chords per platform. */
+/** Default chords per platform. Remappable via settings.keybindings. */
 export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyChord[]> {
   if (platform === "macos") {
     return {
@@ -79,8 +65,14 @@ export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyCh
       prevTab: [{ code: "BracketLeft", meta: true, shift: true }],
       splitRight: [{ code: "KeyD", meta: true }],
       splitDown: [{ code: "KeyD", meta: true, shift: true }],
-      ...focusArrows,
-      ...resizeArrows,
+      focusLeft: [{ code: "ArrowLeft", meta: true, alt: true }],
+      focusRight: [{ code: "ArrowRight", meta: true, alt: true }],
+      focusUp: [{ code: "ArrowUp", meta: true, alt: true }],
+      focusDown: [{ code: "ArrowDown", meta: true, alt: true }],
+      resizeLeft: [{ code: "ArrowLeft", meta: true, ctrl: true }],
+      resizeRight: [{ code: "ArrowRight", meta: true, ctrl: true }],
+      resizeUp: [{ code: "ArrowUp", meta: true, ctrl: true }],
+      resizeDown: [{ code: "ArrowDown", meta: true, ctrl: true }],
       copy: [{ code: "KeyC", meta: true }],
       paste: [{ code: "KeyV", meta: true }],
       search: [{ code: "KeyF", meta: true }],
@@ -92,8 +84,7 @@ export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyCh
     };
   }
 
-  // Windows / Linux: Alt+Shift splits; Ctrl+Shift for most app actions.
-  // Plain Ctrl+W/T reach the shell. V1 split aliases kept as extras.
+  // Windows / Linux
   return {
     newTab: [{ code: "KeyT", ctrl: true, shift: true }],
     closePane: [{ code: "KeyW", ctrl: true, shift: true }],
@@ -107,8 +98,15 @@ export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyCh
       { code: "Minus", alt: true, shift: true },
       { code: "KeyD", ctrl: true, shift: true },
     ],
-    ...focusArrows,
-    ...resizeArrows,
+    // Ctrl+Alt+Arrow — plain Alt+Arrow must pass through (shell word-jump).
+    focusLeft: [{ code: "ArrowLeft", ctrl: true, alt: true }],
+    focusRight: [{ code: "ArrowRight", ctrl: true, alt: true }],
+    focusUp: [{ code: "ArrowUp", ctrl: true, alt: true }],
+    focusDown: [{ code: "ArrowDown", ctrl: true, alt: true }],
+    resizeLeft: [{ code: "ArrowLeft", ctrl: true, shift: true, alt: true }],
+    resizeRight: [{ code: "ArrowRight", ctrl: true, shift: true, alt: true }],
+    resizeUp: [{ code: "ArrowUp", ctrl: true, shift: true, alt: true }],
+    resizeDown: [{ code: "ArrowDown", ctrl: true, shift: true, alt: true }],
     copy: [{ code: "KeyC", ctrl: true, shift: true }],
     paste: [{ code: "KeyV", ctrl: true, shift: true }],
     search: [{ code: "KeyF", ctrl: true, shift: true }],
@@ -123,26 +121,13 @@ export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyCh
 export function chordMatches(
   event: Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">,
   chord: KeyChord,
-  platform: PlatformKind,
+  _platform: PlatformKind,
 ): boolean {
   if (event.code !== chord.code) return false;
   if (!!chord.shift !== event.shiftKey) return false;
   if (!!chord.alt !== event.altKey) return false;
-
-  if (platform === "macos") {
-    if (chord.ctrl) {
-      // Explicit Ctrl in the chord (resize) — match declared modifiers.
-      if (!event.ctrlKey) return false;
-      if (!!chord.meta !== event.metaKey) return false;
-    } else {
-      // App chords use Meta; any Ctrl keypress passes through to the shell.
-      if (event.ctrlKey) return false;
-      if (!!chord.meta !== event.metaKey) return false;
-    }
-  } else {
-    if (!!chord.ctrl !== event.ctrlKey) return false;
-    if (!!chord.meta !== event.metaKey) return false;
-  }
+  if (!!chord.ctrl !== event.ctrlKey) return false;
+  if (!!chord.meta !== event.metaKey) return false;
   return true;
 }
 
