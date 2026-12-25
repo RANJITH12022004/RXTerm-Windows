@@ -1,0 +1,13 @@
+# Gitleaks config for RXTerm. Extends the default ruleset.
+title = "RXTerm"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives / fixtures"
+paths = [
+  '''(?i)Screenshots/''',
+  '''(?i)fixtures/''',
+  '''(?i)spec/.*\.(cast|rxs\.(md|json))$''',
+]
