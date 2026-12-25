@@ -54,6 +54,20 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+      # QA harness additions (suggested): nextest, VT fixtures, RXS goldens.
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: cargo nextest (workspace)
+        run: cargo nextest run --workspace
+
+      - name: VT fixtures and chunk-split properties
+        run: cargo test -p rx-vt --test vt_fixtures --test vt_chunk_proptest
+
+      - name: RXS export goldens against schema
+        working-directory: apps/desktop
+        run: npm ci && node ../../scripts/validate-rxs-file.mjs ../../fixtures/export/bug_capture.rxs.json
+
   frontend:
     name: Frontend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
