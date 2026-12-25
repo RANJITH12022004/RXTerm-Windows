@@ -98,40 +98,25 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
+          chmod +x scripts/ci-smoke-launch.sh
           BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
           test -n "$BIN"
-          xvfb-run -a timeout 8s "$BIN" || code=$?
-          # timeout exits 124 when the app was still running — that means it launched
-          if [ "${code:-0}" -eq 124 ] || [ "${code:-0}" -eq 0 ]; then
-            echo "Launch smoke OK (exit ${code:-0})"
-            exit 0
-          fi
-          echo "Launch failed with exit $code"
-          exit "$code"
+          RXTERM_SMOKE_HOLD_SECS=8 scripts/ci-smoke-launch.sh --xvfb "$BIN"
 
-      - name: Verify Windows artifact
+      - name: Smoke-launch (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $bin = Get-ChildItem -Path target/release -Filter rxterm-desktop.exe -File -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $bin) { throw "rxterm-desktop.exe not found" }
           Write-Host "Built $($bin.FullName)"
-          # Headless GUI launch is unreliable on hosted Windows runners; binary presence is the gate.
+          & scripts/ci-smoke-launch.ps1 -Binary $bin.FullName -HoldSecs 8
 
       - name: Smoke-launch (macOS)
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
+          chmod +x scripts/ci-smoke-launch.sh
           BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
           test -n "$BIN"
-          "$BIN" &
-          PID=$!
-          sleep 5
-          if kill -0 "$PID" 2>/dev/null; then
-            kill "$PID" || true
-            echo "Launch smoke OK (process stayed up)"
-            exit 0
-          fi
-          wait "$PID" || true
-          echo "Process exited early; binary still counts as build OK for M0"
-          exit 0
+          RXTERM_SMOKE_HOLD_SECS=8 scripts/ci-smoke-launch.sh "$BIN"

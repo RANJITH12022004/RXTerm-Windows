@@ -23,12 +23,29 @@ fn greet(name: &str) -> String {
     }
 }
 
+fn write_ci_ready_signal() {
+    if let Ok(path) = std::env::var("RXTERM_CI_READY_FILE") {
+        if let Some(parent) = std::path::Path::new(&path).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(err) = std::fs::write(&path, b"ready\n") {
+            eprintln!("RXTERM_CI_READY_FILE write failed: {err}");
+        } else {
+            eprintln!("RXTerm ready signal written to {path}");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Keep workspace crates linked in release builds (M0 stubs).
     let _ = core_crate_names();
 
     tauri::Builder::default()
+        .setup(|_app| {
+            write_ci_ready_signal();
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![greet])
         .run(tauri::generate_context!())
         .expect("error while running RXTerm");
