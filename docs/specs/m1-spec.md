@@ -76,6 +76,7 @@ Bixxie's M1 acceptance criteria add: "no GSAP/Anime/Barba in dependency tree; co
 
 - Shell integration (OSC 133/7/633), command log: **M2**.
 - **Session restore** (tabs, layout, cwd after restart): **M2** (PM decision).
+- **Headless VT model** (`alacritty_terminal` / buffer queries): **M2**. A separate engineer owns `crates/rx-vt-api` (`VtView` trait: feed/resize, `line_at_mark`, `cursor_line`, `clean_text`, `scrollback_depth`, generation counter, plus `StubVt`) and related `rx-history` schema PRs into `v2`. **M1 must not define a conflicting VT abstraction or crate name**; M2 implements `VtView`. Rebase M1 branches onto `v2` if those PRs land first.
 - Flight recorder, recording, replay: **M3**. M1 only leaves a tap point in the output path (see §3.4).
 - Redaction, RXS export, bug capture: **M4**. Command learning: **M5**. AI: **M6**. MCP, signing, accessibility audit: **M7**.
 - SSH profiles: **M9**.
