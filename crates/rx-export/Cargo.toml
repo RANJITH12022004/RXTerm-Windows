@@ -8,3 +8,10 @@ authors.workspace = true
 
 [dependencies]
 
+
+[features]
+# Runs export round-trip checks against product rx-export writers once implemented (M4).
+qa-export-api = []
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -1,0 +1,8 @@
+{
+  "description": "OSC 7 ST terminator split between ESC and backslash (2-byte chunks)",
+  "cols": 10,
+  "rows": 3,
+  "chunks": [
+    2
+  ]
+}

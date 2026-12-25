@@ -59,3 +59,11 @@ desktop.ini
 coverage/
 .nyc_output/
 *.lcov
+
+# QA export goldens are tracked
+!fixtures/**/*.rxs.md
+!fixtures/**/*.rxs.json
+!fixtures/**/*.cast
+
+# Benchmark and flood-test output
+bench/results/

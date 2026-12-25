@@ -1,0 +1,22 @@
+{
+  "cols": 20,
+  "rows": 3,
+  "cursor": {
+    "row": 1,
+    "col": 0,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "café € 漢字 😀",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": []
+}

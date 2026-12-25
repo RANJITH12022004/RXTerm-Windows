@@ -54,6 +54,20 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+      # QA harness additions (suggested): nextest, VT fixtures, RXS goldens.
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: cargo nextest (workspace)
+        run: cargo nextest run --workspace
+
+      - name: VT fixtures and chunk-split properties
+        run: cargo test -p rx-vt --test vt_fixtures --test vt_chunk_proptest
+
+      - name: RXS export goldens against schema
+        working-directory: apps/desktop
+        run: npm ci && node ../../scripts/validate-rxs-file.mjs ../../fixtures/export/bug_capture.rxs.json
+
   frontend:
     name: Frontend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -90,6 +104,31 @@ jobs:
 
       - name: Validate RXS sample against schema
         run: npm run validate:rxs
+
+  vt-xterm-crosscheck:
+    name: VT xterm headless cross-check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: "@xterm/headless vs committed goldens (Rust SoT)"
+        run: npm run vt:xterm-crosscheck
 
   build:
     name: Build (${{ matrix.os }})

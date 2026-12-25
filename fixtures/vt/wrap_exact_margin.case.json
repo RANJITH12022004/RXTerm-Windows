@@ -1,0 +1,5 @@
+{
+  "description": "Exactly cols characters then CRLF (delayed wrap must not add a blank line)",
+  "cols": 10,
+  "rows": 4
+}

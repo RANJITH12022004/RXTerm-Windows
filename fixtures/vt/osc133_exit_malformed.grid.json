@@ -1,0 +1,47 @@
+{
+  "cols": 20,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 0,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "osc133",
+      "payload": "133;D;abc",
+      "terminator": "bel"
+    },
+    {
+      "offset": 12,
+      "kind": "osc133",
+      "payload": "133;D",
+      "terminator": "bel"
+    },
+    {
+      "offset": 20,
+      "kind": "osc133",
+      "payload": "133;D;-1",
+      "terminator": "bel"
+    },
+    {
+      "offset": 31,
+      "kind": "osc133",
+      "payload": "133;D;999",
+      "terminator": "bel"
+    }
+  ]
+}

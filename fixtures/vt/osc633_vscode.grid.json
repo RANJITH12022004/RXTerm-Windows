@@ -1,0 +1,35 @@
+{
+  "cols": 20,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 4,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "done",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "osc633",
+      "payload": "633;E;npm test",
+      "terminator": "bel"
+    },
+    {
+      "offset": 17,
+      "kind": "osc633",
+      "payload": "633;P;Cwd=/home/u/api",
+      "terminator": "bel"
+    }
+  ]
+}

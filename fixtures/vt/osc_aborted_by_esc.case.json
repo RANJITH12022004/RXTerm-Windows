@@ -1,0 +1,5 @@
+{
+  "description": "OSC aborted by a bare ESC that starts CSI",
+  "cols": 10,
+  "rows": 3
+}

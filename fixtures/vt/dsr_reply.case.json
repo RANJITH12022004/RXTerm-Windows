@@ -1,0 +1,5 @@
+{
+  "description": "DSR 6 cursor position report reply bytes",
+  "cols": 10,
+  "rows": 3
+}

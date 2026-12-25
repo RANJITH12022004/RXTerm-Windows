@@ -1,0 +1,22 @@
+{
+  "cols": 12,
+  "rows": 3,
+  "cursor": {
+    "row": 1,
+    "col": 7,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "漢字ab",
+    "éx ＡＢ",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": []
+}

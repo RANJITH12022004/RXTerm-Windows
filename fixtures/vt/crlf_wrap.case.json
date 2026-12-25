@@ -1,0 +1,5 @@
+{
+  "description": "Long line wraps at the right margin; CRLF starts a new line",
+  "cols": 10,
+  "rows": 5
+}

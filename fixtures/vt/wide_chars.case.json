@@ -1,0 +1,5 @@
+{
+  "description": "Wide CJK chars occupy two cells; combining acute attaches",
+  "cols": 12,
+  "rows": 3
+}

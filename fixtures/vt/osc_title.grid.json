@@ -1,0 +1,36 @@
+{
+  "cols": 10,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 2,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "title": "second title",
+  "lines": [
+    "ab",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 0,
+      "kind": "title",
+      "payload": "0;first title",
+      "terminator": "bel"
+    },
+    {
+      "offset": 17,
+      "kind": "title",
+      "payload": "2;second title",
+      "terminator": "st"
+    }
+  ]
+}

@@ -8,3 +8,13 @@ authors.workspace = true
 
 [dependencies]
 
+[features]
+# Runs the .rxrec tests against the product rx-record reader/writer once implemented (M3).
+qa-rxrec-api = []
+
+[[bench]]
+name = "rxrec_codec"
+harness = false
+
+[dev-dependencies]
+criterion = "0.5"

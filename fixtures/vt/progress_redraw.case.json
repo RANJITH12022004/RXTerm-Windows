@@ -1,0 +1,5 @@
+{
+  "description": "Progress bar redraws with CR collapse to final state",
+  "cols": 20,
+  "rows": 3
+}

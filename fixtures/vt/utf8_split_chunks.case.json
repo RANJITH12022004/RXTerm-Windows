@@ -1,0 +1,8 @@
+{
+  "description": "Multibyte UTF-8 split across 1-byte reads",
+  "cols": 20,
+  "rows": 3,
+  "chunks": [
+    1
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "cols": 10,
+  "rows": 3,
+  "cursor": {
+    "row": 1,
+    "col": 2,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "ab",
+    "cd",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [],
+  "replies_hex": "1b5b323b3352"
+}

@@ -1,0 +1,29 @@
+{
+  "cols": 10,
+  "rows": 3,
+  "cursor": {
+    "row": 0,
+    "col": 4,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "abcd",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": [
+    {
+      "offset": 2,
+      "kind": "osc7",
+      "payload": "7;file://h/tmp",
+      "terminator": "st"
+    }
+  ]
+}

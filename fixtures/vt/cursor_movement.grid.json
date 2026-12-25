@@ -1,0 +1,25 @@
+{
+  "cols": 20,
+  "rows": 6,
+  "cursor": {
+    "row": 5,
+    "col": 6,
+    "visible": true
+  },
+  "modes": {
+    "alt_screen": false,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "abcdef",
+    "    CLU",
+    "    XY",
+    "",
+    "",
+    "bottom"
+  ],
+  "attrs": [],
+  "osc_events": []
+}

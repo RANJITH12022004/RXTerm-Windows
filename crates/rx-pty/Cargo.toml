@@ -8,3 +8,14 @@ authors.workspace = true
 
 [dependencies]
 
+[features]
+# Compiles the real-shell integration tests and the echo-latency bench against
+# the rx-pty API from the T02-T04 implementation branches. Off until that API lands.
+qa-pty-api = []
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "pty_echo_latency"
+harness = false

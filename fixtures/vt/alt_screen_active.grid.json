@@ -1,0 +1,23 @@
+{
+  "cols": 20,
+  "rows": 4,
+  "cursor": {
+    "row": 0,
+    "col": 8,
+    "visible": false
+  },
+  "modes": {
+    "alt_screen": true,
+    "autowrap": true,
+    "bracketed_paste": false,
+    "app_cursor_keys": false
+  },
+  "lines": [
+    "vim-like",
+    "",
+    "",
+    ""
+  ],
+  "attrs": [],
+  "osc_events": []
+}

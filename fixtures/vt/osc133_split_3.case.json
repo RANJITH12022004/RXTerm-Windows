@@ -1,0 +1,8 @@
+{
+  "description": "OSC 133 sequence split across 3-byte reads",
+  "cols": 20,
+  "rows": 4,
+  "chunks": [
+    3
+  ]
+}
