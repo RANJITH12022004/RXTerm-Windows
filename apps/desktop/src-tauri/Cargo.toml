@@ -5,6 +5,7 @@ description = "RXTerm V2 desktop shell (Tauri 2)"
 authors.workspace = true
 edition.workspace = true
 license.workspace = true
+repository = "https://github.com/RANJITH12022004/RXTerm"
 
 [lib]
 name = "rxterm_desktop_lib"

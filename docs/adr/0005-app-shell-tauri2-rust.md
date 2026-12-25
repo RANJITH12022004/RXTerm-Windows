@@ -14,7 +14,7 @@ V1 used Electron + a Python FastAPI sidecar over an unauthenticated localhost We
 - A **Rust Cargo workspace** owns PTY (`portable-pty`), headless VT (`alacritty_terminal`), recording, redaction, history, export and optional MCP.
 - Terminal renderer remains **xterm.js** (WebGL addon, DOM fallback).
 - Licence remains **MIT**.
-- V2 development lives on the `v2` branch of `RXTerm-Windows` (not a separate repo).
+- V2 development lives on the `v2` branch of **`RANJITH12022004/RXTerm`** (single repo for Windows, Linux, and macOS; formerly `RXTerm-Windows`).
 
 ## Consequences
 

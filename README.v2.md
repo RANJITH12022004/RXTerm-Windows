@@ -1,8 +1,8 @@
 # RXTerm V2
 
-Clean rewrite on the `v2` branch. Stack: **Tauri 2**, Rust workspace, **React + TypeScript + Vite**, **xterm.js**. Licence: MIT.
+Clean rewrite on the `v2` branch of **`RANJITH12022004/RXTerm`** (single repo for Windows, Linux, and macOS releases). Stack: **Tauri 2**, Rust workspace, **React + TypeScript + Vite**, **xterm.js**. Licence: MIT.
 
-V1 Electron/Python sources remain in this branch for reference; do not extend them. Product work happens under `apps/desktop` and `crates/`.
+V1 Electron/Python sources remain in this branch for reference; do not extend them. Product work happens under `apps/desktop` and `crates/`. See `docs/v1-feature-parity.md` and `docs/releases.md`.
 
 ## Layout
 
