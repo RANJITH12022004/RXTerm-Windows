@@ -6,15 +6,24 @@
 //! **Note:** `portable-pty` 0.9 exposes [`portable_pty::ChildKiller::clone_killer`],
 //! so the kill handle can live apart from the wait thread (verified for T02/T04).
 
+pub mod cwd;
+pub mod env;
 pub mod error;
 pub mod fake;
 pub mod session;
 pub mod size;
+pub mod spawn;
 
+pub use cwd::{resolve_cwd, ResolvedCwd};
+pub use env::EnvBuilder;
 pub use error::PtyError;
 pub use fake::FakePty;
 pub use session::{PtySession, SessionState};
 pub use size::{TermSize, MIN_COLS, MIN_ROWS};
+pub use spawn::{
+    default_shell_program, ensure_conpty_supported, spawn, NativePtySession, SpawnRequest,
+    SpawnedSession,
+};
 
 use portable_pty::native_pty_system;
 
