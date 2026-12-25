@@ -109,7 +109,12 @@ impl NativePtySession {
                     *self.pid.lock().expect("pid") = None;
                     return Ok((bytes, exit));
                 }
-                Err(_) => return Err(PtyError::other("output channel closed")),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    return Err(PtyError::other("timeout waiting for session exit"));
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(PtyError::other("output channel closed"));
+                }
             }
         }
     }
