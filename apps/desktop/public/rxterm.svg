@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RXTerm">
+  <rect width="64" height="64" rx="12" fill="#0b0f14"/>
+  <rect x="8" y="12" width="48" height="40" rx="6" fill="#121821" stroke="#3dd6c6" stroke-width="2"/>
+  <text x="32" y="40" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="18" font-weight="700" fill="#3dd6c6">RX</text>
+</svg>
