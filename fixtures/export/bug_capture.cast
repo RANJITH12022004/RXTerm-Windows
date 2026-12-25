@@ -1,0 +1,8 @@
+{"version": 3, "term": {"cols": 80, "rows": 24, "type": "xterm-256color"}, "timestamp": 1798000000}
+[0.0, "o", "$ echo hi\r\n"]
+[0.512, "o", "hi\r\n"]
+[0.25, "r", "100x40"]
+[0.1, "m", "cmd: npm test"]
+[1.0, "o", "Error: Cannot find module './config'\r\n"]
+[0.05, "m", "exit 1"]
+[0.2, "x", "0"]
