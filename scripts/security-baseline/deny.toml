@@ -1,0 +1,26 @@
+# Starter cargo-deny config for RXTerm V2 (used when the repo has no deny.toml).
+# Docs: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "warn"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "warn"
+deny = [
+  # Server frameworks / listeners: RXTerm V2 must not open loopback or network servers (MCP is stdio-only).
+  { crate = "axum", reason = "HTTP server; no listeners allowed in the Tauri app" },
+  { crate = "warp", reason = "HTTP server; no listeners allowed" },
+  { crate = "tiny_http", reason = "HTTP server; no listeners allowed" },
+  { crate = "actix-web", reason = "HTTP server; no listeners allowed" },
+  { crate = "tokio-tungstenite", reason = "WebSocket server/client; MCP is stdio-only" },
+  { crate = "tungstenite", reason = "WebSocket server/client; MCP is stdio-only" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

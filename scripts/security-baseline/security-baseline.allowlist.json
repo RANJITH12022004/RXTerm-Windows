@@ -1,0 +1,46 @@
+{
+  "_comment": "Allowlist/config for check_security_baseline.py. Every allowance must carry a reason. Add entries only after review.",
+  "scan_roots": [
+    "apps",
+    "crates"
+  ],
+  "legacy_out_of_scope": [
+    "electron",
+    "renderer",
+    "backend",
+    "package.json"
+  ],
+  "tauri_dirs": [
+    "apps/desktop/src-tauri"
+  ],
+  "frontend_dirs": [
+    "apps/desktop"
+  ],
+  "npm_audit_dirs": [
+    "apps/desktop"
+  ],
+  "allow": {
+    "loopback_mentions": [
+      {
+        "path": "apps/desktop/src-tauri/tauri*.conf.json",
+        "pattern": "\"devUrl\"\\s*:\\s*\"http://localhost:",
+        "reason": "Tauri dev server URL, used only by tauri dev"
+      },
+      {
+        "path": "apps/desktop/src-tauri/tauri*.conf.json",
+        "pattern": "ipc\\.localhost|tauri\\.localhost",
+        "reason": "Tauri IPC custom-protocol origins in the CSP, not a TCP listener"
+      },
+      {
+        "path": "apps/desktop/vite.config.*",
+        "pattern": "localhost|127\\.0\\.0\\.1",
+        "reason": "Vite dev server config (dev only, not shipped)"
+      }
+    ],
+    "frontend_sinks": [],
+    "capabilities": []
+  },
+  "release_publish_jobs": [
+    "publish"
+  ]
+}

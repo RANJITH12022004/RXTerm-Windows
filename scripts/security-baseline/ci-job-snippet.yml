@@ -1,0 +1,38 @@
+# Ready-to-paste job for .github/workflows/ci.yml (RXTerm V2 security baseline).
+# Assumes the script, allowlist and starter deny.toml are committed under scripts/security-baseline/.
+# Actions are pinned to commit SHAs resolved on 25 Dec 2026:
+#   actions/checkout@v4            -> 11d5960a326750d5838078e36cf38b85af677262
+#   dtolnay/rust-toolchain@stable  -> e3de266d830a87de7ef0d2a8fd0427848d6e58f1 (branch head)
+#   actions/setup-node@v4          -> 49933ea5288caeca8642d1e84afbd3f7d6820020
+  security-baseline:
+    name: Security baseline
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Install cargo-audit and cargo-deny
+        run: cargo install cargo-audit cargo-deny --locked
+
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          curl -sSL -o /tmp/gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Security baseline (strict)
+        run: python3 scripts/security-baseline/check_security_baseline.py --repo . --strict
