@@ -1,9 +1,12 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { reportCiFrontendReadyAfterPaint } from "./ciReady";
 
 export default function App() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("RXTerm V2 foundations (M0)");
+
+  useEffect(() => reportCiFrontendReadyAfterPaint(), []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
