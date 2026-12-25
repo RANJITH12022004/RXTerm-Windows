@@ -107,7 +107,7 @@ M1 assumes M0 delivered: the Tauri 2 + React 19 + TypeScript + Vite skeleton, th
 │   ├─ TabBar, SplitTree, PaneView                 │  ├─ session manager       │
 │   ├─ xterm.js per pane                           │  │   (sessions, profiles) │
 │   │   + webgl → DOM, fit, search,                │  ├─ rx-pty                │
-│   │     web-links, unicode-graphemes, clipboard  │  │   portable-pty 0.9      │
+│   │     web-links, unicode11, clipboard          │  │   portable-pty 0.9      │
 │   ├─ OutputPump (batching, credits)  ◄───────────┼──┤   ConPTY / openpty      │
 │   ├─ Keybinding dispatcher                       │  ├─ output fan-out        │
 │   ├─ Settings + theme engine (CSS variables)     │  │   → UI channel         │
@@ -311,7 +311,7 @@ Base environment: inherit the app's environment, then apply:
 
 - Packages: `@xterm/xterm` and scoped addons (`@xterm/addon-webgl`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`, `@xterm/addon-unicode11`, `@xterm/addon-clipboard`). **Do not use `@xterm/addon-canvas`** (deprecated; removed in xterm 6). Pin **5.5.x** (ADR 0006). V1 used xterm.js 5.5. **WebGL context loss or missing WebGL2 falls back to the DOM renderer.**
 - One `Terminal` instance per pane. Options: `scrollback` from settings (default 10,000 lines), `allowProposedApi` only where an addon requires it, `cursorBlink` from settings, `macOptionIsMeta` from settings, `rightClickSelectsWord` off, `windowsPty` option set on Windows with the detected build number so xterm.js applies its ConPTY compatibility handling. **Assumption:** the `windowsPty` option exists in the pinned version.
-- Unicode: grapheme clustering and correct widths for emoji and CJK through the unicode addon.
+- Unicode: M1 uses **`@xterm/addon-unicode11`** for emoji/CJK widths. **`@xterm/addon-unicode-graphemes` is not required in M1**; it may land later as an experimental setting. Test hooks report whichever unicode addon is actually loaded.
 
 ### 4.2 Renderer selection and fallback
 
@@ -343,6 +343,8 @@ Hidden panes (inactive tabs) may release their WebGL context to stay under the b
 **Input (UI → Rust):** `session_write` command with binary payload. Keystrokes are small; no batching needed. Pastes are chunked by xterm.js `paste()`.
 
 **Resize:** `session_resize` command, debounced in the UI (§3.3).
+
+**Spawn:** `session_spawn` returns at least `{ sessionId, cwd }` where `cwd` is the **resolved starting cwd** after home fallback. The UI and the QA mock use that `cwd` for pane auto-names (`"<shell> · <basename>"`) in M1. Live cwd updates remain M2.
 
 ### 4.4 Fonts and ligatures
 
@@ -656,12 +658,19 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
   },
   "tabs": { "maxTabs": 32 },
   "splits": { "maxPanesPerTab": 16 },
-  "keybindings": {},                  // action -> chord or list of chords; overrides defaults
+  // T23: Windows Terminal–style array (not a map). Later entries win on conflict.
+  // QA remap tests append { keys, command, args? }. See spec/settings-1.schema.json.
+  "keybindings": [
+    // { "keys": "ctrl+shift+f", "command": "search" },
+    // { "keys": ["ctrl+alt+left"], "command": "focusLeft" }
+  ],
   "session": { "restoreLayout": false } // ignored until M2
 }
 ```
 
-A JSON Schema file `spec/settings-1.schema.json` is generated from or checked against the Rust types (for example with `schemars`) and published for editors.
+**`keybindings` shape (T23):** an **array** of `{ "keys": string | string[], "command": string, "args"?: object }`. Do not use a `{ action: chord }` map — the Frontxie remap suite expects WT-style entries. Defaults live in code (`keybindings/defaults.ts`); the settings array holds overrides only.
+
+A JSON Schema file `spec/settings-1.schema.json` is checked in the frontend tests and published for editors (Rust `schemars` generation may follow in T21).
 
 ### 9.3 Validation
 
@@ -922,7 +931,7 @@ Paths follow §2.2 mapping onto the M0 layout.
 
 ### Phase G: settings and themes
 
-**T21–T24** — settings store uses **JSONC** + schema; hot reload; settings UI; themes — as Maxxie draft with JSONC.
+**T21–T24** — settings store uses **JSONC** + schema; hot reload; settings UI; themes — as Maxxie draft with JSONC. **T23 keybindings** are a WT-style **array** of `{ keys, command, args? }` (`spec/settings-1.schema.json`).
 
 ### Phase H: conformance, performance, acceptance
 
@@ -986,7 +995,7 @@ Notes:
 - M0 layout is used (§2.2).
 - `portable-pty` 0.9 details beyond docs.rs need verification at implementation time.
 - Windows Job Object for process-tree kill.
-- Canvas addon availability for the pinned xterm.js.
+- No canvas addon (WebGL → DOM only); unicode11 in M1, graphemes optional later.
 - `windowsPty` option availability.
 - Browser WebGL context limits.
 - GitHub-hosted Windows runners lack a usable WSL distro.

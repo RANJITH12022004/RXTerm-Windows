@@ -14,7 +14,9 @@ M1 delivers PTY sessions, xterm.js rendering, tabs/splits, profiles, clipboard, 
 | Topic | Choice |
 |---|---|
 | xterm.js | Pin **`@xterm/xterm` 5.5.x** (same major as V1 and M0). Scoped addons match that line. Do not move to 6.x until addon peer ranges and `@xterm/headless` alignment are verified in a later ADR. |
-| Renderer fallback | **WebGL → DOM** (no canvas addon). Setting `rendering.renderer` can force `webgl` or `dom`. **WebGL context loss / no WebGL2 falls back to DOM** (with limited WebGL retries). Unicode width via `@xterm/addon-unicode11`. |
+| Renderer fallback | **WebGL → DOM** (no canvas addon). Setting `rendering.renderer` can force `webgl` or `dom`. **WebGL context loss / no WebGL2 falls back to DOM** (with limited WebGL retries). Unicode width via **`@xterm/addon-unicode11`** (graphemes addon deferred; optional experimental later). |
+| Keybindings settings | T23: **array** of `{ keys, command, args? }` (Windows Terminal style), documented in `spec/settings-1.schema.json`. |
+| `session_spawn` | Response includes **`cwd`** (resolved starting cwd) so UI/QA pane names can use it. |
 | Ligatures | **Off by default.** When enabled, that pane uses the **DOM** renderer (no `@xterm/addon-ligatures` in the WebGL path). |
 | IPC | Tauri 2 **binary `Channel`** for PTY output; commands for write/resize/spawn/kill; credit-based backpressure. No loopback HTTP/WebSocket. |
 | PTY | `portable-pty` **0.9.x** via `crates/rx-pty`. Windows: bundled ConPTY NuGet sideload + system fallback; Unix: openpty. |

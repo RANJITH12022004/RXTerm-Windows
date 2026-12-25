@@ -121,8 +121,9 @@ export function defaultBindings(platform: PlatformKind): Record<KeyAction, KeyCh
 export function chordMatches(
   event: Pick<KeyboardEvent, "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">,
   chord: KeyChord,
-  _platform: PlatformKind,
+  _platform?: PlatformKind,
 ): boolean {
+  void _platform;
   if (event.code !== chord.code) return false;
   if (!!chord.shift !== event.shiftKey) return false;
   if (!!chord.alt !== event.altKey) return false;
