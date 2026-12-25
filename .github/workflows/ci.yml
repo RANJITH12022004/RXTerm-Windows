@@ -1,13 +1,15 @@
 name: CI
 
 on:
+  # Push CI on long-lived branches only. Feature-branch CI runs on the PR so
+  # macOS jobs are not queued twice (push + pull_request) and left waiting.
   push:
-    branches: [v2, main, "cursor/**"]
+    branches: [v2, main]
   pull_request:
     branches: [v2, main]
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
