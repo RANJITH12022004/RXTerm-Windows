@@ -1,16 +1,22 @@
-//! rx-history — stub for M0. Implementation lands in later milestones.
+//! RXTerm command history and learning store.
+//!
+//! This crate owns the shared SQLite database (`rxterm.db`): schema, migrations,
+//! and typed learning settings. The writer thread, redaction, and ranking land
+//! in later PRs.
 
-/// Placeholder so the crate compiles and has a unit test.
+#![deny(missing_docs)]
+
+mod db;
+mod error;
+mod migrate;
+mod settings;
+
+pub use db::{open, open_readonly, open_with, CommandSource, HistoryDb, OpenOptions, PragmaState};
+pub use error::{Error, Result};
+pub use migrate::{backup_path, builtin_migrations, schema_version, Migration, MigrationHook};
+pub use settings::{LearningSettings, SettingKey};
+
+/// Crate name used by the desktop workspace link smoke check.
 pub fn crate_name() -> &'static str {
     "rx-history"
-}
-
-#[cfg(test)]
-mod tests {
-    use super::crate_name;
-
-    #[test]
-    fn stub_name_matches() {
-        assert_eq!(crate_name(), "rx-history");
-    }
 }
