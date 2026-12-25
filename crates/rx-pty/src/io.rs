@@ -135,6 +135,7 @@ pub struct IoHandles {
     coord_join: Mutex<Option<JoinHandle<()>>>,
     closer_join: Mutex<Option<JoinHandle<()>>>,
     stop: Arc<AtomicBool>,
+    child_exited: Arc<AtomicBool>,
     master_holder: Arc<Mutex<Option<Box<dyn MasterPty + Send>>>>,
 }
 
@@ -144,8 +145,23 @@ impl IoHandles {
         self.writer_queue.shutdown();
     }
 
+    /// True once `Child::wait` has returned.
+    pub fn child_exited(&self) -> bool {
+        self.child_exited.load(Ordering::SeqCst)
+    }
+
     /// Drop the master on a dedicated closer thread (ConPTY deadlock avoidance).
+    ///
+    /// Idempotent: a second call is a no-op when the closer is already running
+    /// or the master has already been taken.
     pub fn close_master_off_reader_thread(&self) {
+        let mut slot = self.closer_join.lock().expect("closer");
+        if slot.is_some() {
+            return;
+        }
+        if self.master_holder.lock().expect("master").is_none() {
+            return;
+        }
         let holder = Arc::clone(&self.master_holder);
         let handle = thread::Builder::new()
             .name("rx-pty-closer".into())
@@ -154,15 +170,24 @@ impl IoHandles {
                 drop(master);
             })
             .expect("spawn closer");
-        *self.closer_join.lock().expect("closer") = Some(handle);
+        *slot = Some(handle);
+    }
+
+    /// Wait for the closer so the reader can observe EOF after ConPTY close.
+    pub fn join_closer(&self) {
+        if let Some(h) = self.closer_join.lock().expect("closer").take() {
+            let _ = h.join();
+        }
     }
 
     pub fn join_all(&self) {
+        // Closer before reader: on Windows the ConPTY read stays blocked until
+        // the pseudoconsole is closed.
         for slot in [
             &self.writer_join,
+            &self.closer_join,
             &self.reader_join,
             &self.coord_join,
-            &self.closer_join,
         ] {
             if let Some(h) = slot.lock().expect("join").take() {
                 let _ = h.join();
@@ -186,6 +211,7 @@ pub fn start_io_threads(
     let (writer_queue, write_rx) = WriterQueue::pair(WRITER_QUEUE_BUDGET);
     let queued_account = Arc::clone(&writer_queue.queued);
     let stop = Arc::new(AtomicBool::new(false));
+    let child_exited = Arc::new(AtomicBool::new(false));
 
     let (exit_tx, exit_rx) = mpsc::channel::<SessionExit>();
     let (reader_done_tx, reader_done_rx) = mpsc::channel::<()>();
@@ -232,6 +258,7 @@ pub fn start_io_threads(
         })
         .expect("spawn writer");
 
+    let child_exited_w = Arc::clone(&child_exited);
     let waiter = thread::Builder::new()
         .name("rx-pty-waiter".into())
         .spawn(move || {
@@ -239,16 +266,32 @@ pub fn start_io_threads(
                 Ok(status) => SessionExit::from_portable(&status),
                 Err(_) => SessionExit::code(1),
             };
+            child_exited_w.store(true, Ordering::SeqCst);
             let _ = exit_tx.send(exit);
         })
         .expect("spawn waiter");
 
+    // Coordinator owns copies so it can close the ConPTY after the child exits.
+    // On Windows the reader never sees EOF while the pseudoconsole stays open,
+    // so Exit would never be delivered without this close (spec §3.6).
     let fanout_c = Arc::clone(&fanout);
+    let master_c = Arc::clone(&master_holder);
     let coord_join = thread::Builder::new()
         .name("rx-pty-exit-coord".into())
         .spawn(move || {
             let exit = exit_rx.recv().unwrap_or_else(|_| SessionExit::code(1));
             let _ = waiter.join();
+            let closer = thread::Builder::new()
+                .name("rx-pty-exit-closer".into())
+                .spawn({
+                    let master_c = Arc::clone(&master_c);
+                    move || {
+                        let master = master_c.lock().expect("master").take();
+                        drop(master);
+                    }
+                })
+                .expect("spawn exit closer");
+            let _ = closer.join();
             let _ = reader_done_rx.recv();
             fanout_c.emit_exit(exit);
         })
@@ -263,6 +306,7 @@ pub fn start_io_threads(
         coord_join: Mutex::new(Some(coord_join)),
         closer_join: Mutex::new(None),
         stop,
+        child_exited,
         master_holder,
     }
 }
