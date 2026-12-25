@@ -1,6 +1,7 @@
 /**
  * Create an xterm.js Terminal with M1 addons:
- * webgl (DOM fallback on context loss), fit, search, web-links, unicode11, clipboard.
+ * webgl (DOM fallback on context loss / no WebGL2), fit, search, web-links,
+ * unicode11, clipboard. No canvas addon.
  */
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";

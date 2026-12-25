@@ -1,5 +1,9 @@
 /**
  * Nested split tree + pane auto-naming (shell + cwd).
+ *
+ * Display form: "<shell> · <cwd basename>" (home → "~").
+ * Duplicates get " (2)", " (3)". A user rename sticks.
+ * M1 names use the starting cwd; live updates on cd arrive in M2.
  */
 
 export type PaneId = string;
@@ -8,8 +12,12 @@ export type TabId = string;
 export interface SessionRef {
   sessionId: string;
   profileId: string;
-  /** Auto title: shell name + cwd when known. */
+  /** Display title (customName if renamed, else autoName). */
   title: string;
+  /** Auto-generated name from shell + starting cwd. */
+  autoName: string;
+  /** User override; when set, title sticks across cwd changes. */
+  customName?: string;
   shellName: string;
   cwd?: string;
   state: "spawning" | "running" | "exited" | "failed";
@@ -47,13 +55,41 @@ export function nextId(prefix: string): string {
   return `${prefix}-${seq}`;
 }
 
-/** Auto-name panes from shell + cwd (QA). */
-export function autoPaneTitle(shellName: string, cwd?: string): string {
+/** Basename for pane titles; home directory shows as "~". */
+export function cwdBasename(cwd: string, home?: string): string {
+  const norm = cwd.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
+  if (norm === "~") return "~";
+  if (home) {
+    const homeNorm = home.replace(/\\/g, "/").replace(/\/+$/, "");
+    if (homeNorm && norm.toLowerCase() === homeNorm.toLowerCase()) return "~";
+  }
+  const parts = norm.split("/").filter(Boolean);
+  return parts.pop() ?? norm;
+}
+
+/** Auto-name panes: "<shell> · <cwd basename>". */
+export function autoPaneTitle(shellName: string, cwd?: string, home?: string): string {
   const shell = shellName.trim() || "shell";
   if (!cwd) return shell;
-  const short = cwd.replace(/\\/g, "/");
-  const base = short.split("/").filter(Boolean).pop() ?? short;
-  return `${shell} — ${base}`;
+  return `${shell} · ${cwdBasename(cwd, home)}`;
+}
+
+/** Deduplicate against existing display names: "pwsh · RXTerm (2)". */
+export function uniquifyPaneName(base: string, existing: Iterable<string>): string {
+  const taken = new Set(existing);
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base} (${n})`)) n += 1;
+  return `${base} (${n})`;
+}
+
+function collectTitles(root: PaneNode, out: string[] = []): string[] {
+  if (root.kind === "leaf") {
+    out.push(root.session.title);
+    return out;
+  }
+  for (const child of root.children) collectTitles(child, out);
+  return out;
 }
 
 export function createLeaf(
@@ -61,7 +97,10 @@ export function createLeaf(
   shellName: string,
   cwd?: string,
   sessionId = nextId("sess"),
+  opts?: { home?: string; existingTitles?: Iterable<string> },
 ): LeafPane {
+  const autoName = autoPaneTitle(shellName, cwd, opts?.home);
+  const title = uniquifyPaneName(autoName, opts?.existingTitles ?? []);
   return {
     kind: "leaf",
     id: nextId("pane"),
@@ -70,7 +109,8 @@ export function createLeaf(
       profileId,
       shellName,
       cwd,
-      title: autoPaneTitle(shellName, cwd),
+      autoName,
+      title,
       state: "spawning",
     },
   };
@@ -125,7 +165,6 @@ export function splitLeaf(
       };
     }
 
-    // Same-direction parent: insert as sibling (keep tree flat).
     const childIndex = node.children.findIndex((c) => c.kind === "leaf" && c.id === leafId);
     if (childIndex >= 0 && node.direction === direction) {
       const children = [...node.children];
@@ -143,15 +182,45 @@ export function splitLeaf(
   return insert(root);
 }
 
-export function updateLeafCwd(root: PaneNode, leafId: PaneId, cwd: string): PaneNode {
+/**
+ * Track cwd for M2 shell integration. M1 display names stay on the starting cwd
+ * unless the user has not renamed and callers opt into refreshing the auto name.
+ */
+export function updateLeafCwd(
+  root: PaneNode,
+  leafId: PaneId,
+  cwd: string,
+  opts?: { refreshAutoName?: boolean; home?: string },
+): PaneNode {
   const leaf = findLeaf(root, leafId);
   if (!leaf) return root;
+
+  let session = { ...leaf.session, cwd };
+  if (opts?.refreshAutoName && !session.customName) {
+    const autoName = autoPaneTitle(session.shellName, cwd, opts.home);
+    const others = collectTitles(root).filter((t) => t !== leaf.session.title);
+    session = {
+      ...session,
+      autoName,
+      title: uniquifyPaneName(autoName, others),
+    };
+  }
+
+  return replaceNode(root, leafId, { ...leaf, session });
+}
+
+/** User rename sticks until cleared. */
+export function renameLeaf(root: PaneNode, leafId: PaneId, customName: string): PaneNode {
+  const leaf = findLeaf(root, leafId);
+  if (!leaf) return root;
+  const name = customName.trim();
+  if (!name) return root;
   const next: LeafPane = {
     ...leaf,
     session: {
       ...leaf.session,
-      cwd,
-      title: autoPaneTitle(leaf.session.shellName, cwd),
+      customName: name,
+      title: name,
     },
   };
   return replaceNode(root, leafId, next);

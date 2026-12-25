@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_EXIT_BEHAVIOR,
   exitDisposition,
   formatExitBanner,
   formatExitHint,
   formatExitStatusLine,
+  parseExitBehavior,
   shouldAutoClosePane,
 } from "./exitBehavior";
 
 describe("exit behavior", () => {
-  it("keeps the pane by default even on exit 0", () => {
+  it("defaults to keepOpen", () => {
+    expect(DEFAULT_EXIT_BEHAVIOR).toBe("keepOpen");
+    expect(parseExitBehavior(undefined)).toBe("keepOpen");
     expect(shouldAutoClosePane({ exitCode: 0 })).toBe(false);
-    expect(shouldAutoClosePane({ exitCode: 0, closeOnExit: false })).toBe(false);
     expect(exitDisposition({ exitCode: 0 })).toBe("keep");
   });
 
-  it("auto-closes only when exit code is 0 and closeOnExit is on", () => {
-    expect(shouldAutoClosePane({ exitCode: 0, closeOnExit: true })).toBe(true);
-    expect(shouldAutoClosePane({ exitCode: 1, closeOnExit: true })).toBe(false);
-    expect(shouldAutoClosePane({ exitCode: 3, closeOnExit: true })).toBe(false);
-    expect(exitDisposition({ exitCode: 0, closeOnExit: true })).toBe("auto-close");
+  it("closeOnSuccess closes only on exit code 0", () => {
+    expect(shouldAutoClosePane({ exitCode: 0, exitBehavior: "closeOnSuccess" })).toBe(true);
+    expect(shouldAutoClosePane({ exitCode: 1, exitBehavior: "closeOnSuccess" })).toBe(false);
+    expect(shouldAutoClosePane({ exitCode: 3, exitBehavior: "closeOnSuccess" })).toBe(false);
+  });
+
+  it("close always auto-closes", () => {
+    expect(shouldAutoClosePane({ exitCode: 0, exitBehavior: "close" })).toBe(true);
+    expect(shouldAutoClosePane({ exitCode: 7, exitBehavior: "close" })).toBe(true);
   });
 
   it("formats status + restart/close hint", () => {

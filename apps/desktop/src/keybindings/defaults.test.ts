@@ -84,23 +84,37 @@ describe("keybinding defaults", () => {
     ).toBe("splitDown");
   });
 
-  it("moves focus with Alt+Arrow and resizes with Ctrl+Shift+Alt+Arrow", () => {
+  it("moves focus with Ctrl+Alt+Arrow on Win/Linux (Alt+Arrow passes through)", () => {
     expect(
       matchAction(
         { code: "ArrowLeft", ctrlKey: false, shiftKey: false, altKey: true, metaKey: false },
+        "windows",
+      ),
+    ).toBeNull();
+    expect(
+      matchAction(
+        { code: "ArrowLeft", ctrlKey: true, shiftKey: false, altKey: true, metaKey: false },
         "windows",
       ),
     ).toBe("focusLeft");
     expect(
       matchAction(
         { code: "ArrowRight", ctrlKey: true, shiftKey: true, altKey: true, metaKey: false },
-        "windows",
+        "linux",
       ),
     ).toBe("resizeRight");
-    // macOS: explicit Ctrl+Shift+Alt resize still matches; plain Ctrl does not.
+  });
+
+  it("moves focus with Cmd+Option+Arrow and resizes with Cmd+Ctrl+Arrow on macOS", () => {
     expect(
       matchAction(
-        { code: "ArrowUp", ctrlKey: true, shiftKey: true, altKey: true, metaKey: false },
+        { code: "ArrowLeft", ctrlKey: false, shiftKey: false, altKey: true, metaKey: true },
+        "macos",
+      ),
+    ).toBe("focusLeft");
+    expect(
+      matchAction(
+        { code: "ArrowUp", ctrlKey: true, shiftKey: false, altKey: false, metaKey: true },
         "macos",
       ),
     ).toBe("resizeUp");
