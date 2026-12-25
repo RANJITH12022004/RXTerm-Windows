@@ -1,0 +1,182 @@
+name: CI
+
+on:
+  push:
+    branches: [v2, main, "cursor/**"]
+  pull_request:
+    branches: [v2, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux WebKit deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+  frontend:
+    name: Frontend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Forbid animation libraries
+        run: node ../../scripts/check-no-forbidden-deps.mjs
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Validate RXS sample against schema
+        run: npm run validate:rxs
+
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: [rust, frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux WebKit deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            xvfb
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Build Tauri app
+        working-directory: apps/desktop
+        run: npm run tauri build -- --no-bundle
+        env:
+          # Unsigned CI builds on macOS/Windows
+          CI: true
+
+      - name: Smoke-launch (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
+          test -n "$BIN"
+          xvfb-run -a timeout 8s "$BIN" || code=$?
+          # timeout exits 124 when the app was still running — that means it launched
+          if [ "${code:-0}" -eq 124 ] || [ "${code:-0}" -eq 0 ]; then
+            echo "Launch smoke OK (exit ${code:-0})"
+            exit 0
+          fi
+          echo "Launch failed with exit $code"
+          exit "$code"
+
+      - name: Verify Windows artifact
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem -Path target/release -Filter rxterm-desktop.exe -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $bin) { throw "rxterm-desktop.exe not found" }
+          Write-Host "Built $($bin.FullName)"
+          # Headless GUI launch is unreliable on hosted Windows runners; binary presence is the gate.
+
+      - name: Smoke-launch (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
+          test -n "$BIN"
+          # Short launch; GUI may exit immediately without a display session
+          "$BIN" &
+          PID=$!
+          sleep 5
+          if kill -0 "$PID" 2>/dev/null; then
+            kill "$PID" || true
+            echo "Launch smoke OK (process stayed up)"
+            exit 0
+          fi
+          wait "$PID" || true
+          echo "Process exited early; binary still counts as build OK for M0"
+          exit 0

@@ -13,7 +13,7 @@ __pycache__/
 *.pem
 *.key
 
-# Local databases, recordings, exports
+# Local databases, recordings, exports (keep tracked fixtures under spec/)
 *.db
 *.db-journal
 *.db-wal
@@ -21,7 +21,10 @@ __pycache__/
 *.nexrec
 *.rxs.md
 *.rxs.json
+!spec/**/*.rxs.md
+!spec/**/*.rxs.json
 *.cast
+!spec/**/*.cast
 *.rxbundle
 recordings/
 exports/

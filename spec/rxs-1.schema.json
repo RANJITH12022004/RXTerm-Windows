@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rxterm.dev/spec/rxs-1.schema.json",
+  "title": "RXS 1.x export",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "version", "kind", "generator", "created_at", "commands"],
+  "properties": {
+    "schema": { "const": "rxs" },
+    "version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["bug_capture", "session_export", "manual_range"]
+    },
+    "generator": {
+      "type": "object",
+      "required": ["app", "version"],
+      "additionalProperties": true,
+      "properties": {
+        "app": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "session": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string" },
+        "host_os": { "type": "string" },
+        "shell": { "type": "string" },
+        "term": {
+          "type": "object",
+          "properties": {
+            "cols": { "type": "integer", "minimum": 1 },
+            "rows": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": true
+        },
+        "cwd_start": { "type": "string" }
+      }
+    },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "applied": { "type": "boolean" },
+        "policy": { "type": "string" },
+        "counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "placeholder_format": { "type": "string" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "commands": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string" }
+      }
+    },
+    "note": { "type": "string" },
+    "environment": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "commands": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/command" }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+      }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["seq", "command"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "command": { "type": "string" },
+        "cwd": { "type": "string" },
+        "git": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "branch": { "type": "string" },
+            "dirty": { "type": "boolean" },
+            "commit": { "type": "string" }
+          }
+        },
+        "exit_code": { "type": ["integer", "null"] },
+        "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "output": { "type": "string" },
+        "output_truncated": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "head_lines": { "type": "integer", "minimum": 0 },
+            "tail_lines": { "type": "integer", "minimum": 0 },
+            "omitted_lines": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "source": {
+          "type": "string",
+          "enum": ["typed", "paste", "nl", "rerun", "unknown"]
+        },
+        "boundary_confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        }
+      }
+    }
+  }
+}
