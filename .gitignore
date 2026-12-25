@@ -29,21 +29,16 @@ __pycache__/
 recordings/
 exports/
 
-# Electron / Vite / frontend build output
+# Frontend / installer build output
 dist/
 dist-build-fresh/
 release/
-renderer/dist/
 *.asar
-
-# Python / PyInstaller
-backend/build/
-backend/dist/
-*.spec.bak
 
 # Rust / Tauri
 target/
 src-tauri/target/
+apps/desktop/dist/
 
 # OS / editor junk
 .DS_Store
