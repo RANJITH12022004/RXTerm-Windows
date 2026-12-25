@@ -289,29 +289,41 @@ mod tests {
         let session = spawned.session;
         assert!(session.child_pid().is_some());
 
+        // ConPTY reads block until the pseudoconsole closes, so the deadline
+        // must not sit on the same thread as `read`.
         let mut reader = session.try_clone_reader().expect("reader");
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let reader_join = std::thread::spawn(move || {
+            let mut chunk = [0u8; 1024];
+            loop {
+                match reader.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        if tx.send(chunk[..n].to_vec()).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                    Err(e) if e.raw_os_error() == Some(5) /* EIO */ => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+        });
         let deadline = Instant::now() + Duration::from_secs(8);
         let mut buf = Vec::new();
-        let mut chunk = [0u8; 1024];
         while Instant::now() < deadline {
-            match reader.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(n) => {
-                    buf.extend_from_slice(&chunk[..n]);
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            match rx.recv_timeout(remaining) {
+                Ok(chunk) => {
+                    buf.extend_from_slice(&chunk);
                     if String::from_utf8_lossy(&buf).contains("hello-rxterm") {
                         break;
                     }
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(e) if e.raw_os_error() == Some(5) /* EIO */ => break,
-                Err(e) => {
-                    // Some platforms return Interrupted; keep trying.
-                    if e.kind() != std::io::ErrorKind::Interrupted {
-                        panic!("read failed: {e}");
-                    }
-                }
+                Err(_) => break,
             }
         }
 
@@ -321,5 +333,9 @@ mod tests {
             "expected echo in output, got: {text:?}"
         );
         let _ = session.kill();
+        // Drop the session so the cloned reader observes EOF, then join.
+        drop(session);
+        drop(rx);
+        let _ = reader_join.join();
     }
 }
