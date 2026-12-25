@@ -19,6 +19,10 @@ Prepared 25 Dec 2026 (IST) for Ranjith Kumar Dasari. Project manager: Roxxie.
 4. **Settings format:** **JSON with comments (JSONC)**, plus a JSON Schema for editor autocomplete.
 5. **Repo layout:** keep the existing **M0** layout on `v2`. Map §2.1 paths onto it (see §2.2).
 6. **Ligatures:** off by default (§4.4).
+7. **VT fixtures / goldens (QA harness alignment):** three files per case (`.in`, `.case.json`, `.grid.json`); **Rust `rx-vt` is the source of truth** for goldens, with a separate `@xterm/headless` cross-check job; goldens store row text plus attribute runs; golden updates use `UPDATE_GOLDENS=1` (see §11).
+8. **OSC oversize:** an OSC payload over **64 KiB** is **discarded whole** (never truncated or forwarded), with a counter and a debug log (see §11.4).
+9. **`rx-pty` session API:** `spawn` returns `SpawnedSession { session, cwd }`; sessions expose `state()`, `size()`, `output_rx()`, and `shutdown(Duration)` (see §3.1). Matches the QA harness / T02–T04 contract.
+10. **Recording / `.rxrec`:** **M3**. M1 only builds the output **tap point**. Harness `.rxrec` tests stay `#[ignore = "M3"]` until M3.
 
 ---
 
@@ -77,7 +81,7 @@ Bixxie's M1 acceptance criteria add: "no GSAP/Anime/Barba in dependency tree; co
 - Shell integration (OSC 133/7/633), command log: **M2**.
 - **Session restore** (tabs, layout, cwd after restart): **M2** (PM decision).
 - **Headless VT model** (`alacritty_terminal` / buffer queries): **M2**. A separate engineer owns `crates/rx-vt-api` (`VtView` trait: feed/resize, `line_at_mark`, `cursor_line`, `clean_text`, `scrollback_depth`, generation counter, plus `StubVt`) and related `rx-history` schema PRs into `v2`. **M1 must not define a conflicting VT abstraction or crate name**; M2 implements `VtView`. Rebase M1 branches onto `v2` if those PRs land first.
-- Flight recorder, recording, replay: **M3**. M1 only leaves a tap point in the output path (see §3.4).
+- Flight recorder, recording, replay, and the product `.rxrec` codec: **M3**. M1 only leaves a tap point in the output path (see §3.4). QA harness `.rxrec` integrity tests remain `#[ignore = "M3"]` on M1 branches.
 - Redaction, RXS export, bug capture: **M4**. Command learning: **M5**. AI: **M6**. MCP, signing, accessibility audit: **M7**.
 - SSH profiles: **M9**.
 - Linux and macOS **completion and polish** is M9, but plan-final decision 17 says CI builds all three OSes from M0. M1 code must compile and pass its automated tests on Windows, Linux and macOS, and the per-OS acceptance tests in §13 run on all three. Platform polish (packaging details, native menus, IME edge cases) can wait for M9.
@@ -172,7 +176,7 @@ Use `portable-pty` **0.9.x** (from WezTerm), as named in plan-maxxie §3.3. The 
 - `MasterPty`: `try_clone_reader()`, `take_writer()` (can be taken only once; dropping it sends EOF to the slave), `resize(PtySize)`, `get_size()`, `process_group_leader()`, `tty_name()`.
 - `Child`: `try_wait()`, `wait()`, `process_id()`, plus `ChildKiller` for termination. **Assumption:** `ChildKiller::clone_killer()` exists in 0.9 so the kill handle can live apart from the wait thread. Verify when the crate is added; if not, keep the `Child` behind a mutex.
 
-`rx-pty` hides `portable-pty` behind an RXTerm trait so tests can use a fake PTY and later platforms can be added:
+`rx-pty` hides `portable-pty` behind an RXTerm trait so tests can use a fake PTY and later platforms can be added. **Ruling (QA harness / T02–T04):** adopt this public surface:
 
 ```rust
 pub trait PtySession: Send {
@@ -180,21 +184,40 @@ pub trait PtySession: Send {
     fn resize(&self, size: TermSize) -> Result<(), PtyError>;
     fn kill(&self) -> Result<(), PtyError>;
     fn child_pid(&self) -> Option<u32>;
+    fn state(&self) -> SessionState;
+    fn size(&self) -> TermSize;
+}
+
+pub struct SpawnRequest { /* program, session_id, args, cwd, size */ }
+pub struct SpawnedSession {
+    pub session: NativePtySession,
+    pub cwd: ResolvedCwd,
+}
+
+impl NativePtySession {
+    pub fn output_rx(&self) -> &Receiver<OutputEvent>;
+    pub fn shutdown(&self, grace: Duration) -> Result<(), PtyError>;
 }
 ```
 
+- `spawn(SpawnRequest) -> Result<SpawnedSession, PtyError>`.
+- `OutputEvent::Data(OutputChunk { bytes, .. })` and `OutputEvent::Exit(SessionExit { exit_code, signal, success })`; exit is delivered **after** the last data.
+- `Drop` for a running `NativePtySession` shuts the session down.
+- `TermSize::new(cols, rows)`; spawn and resize clamp to `MIN_COLS = 2`, `MIN_ROWS = 1`.
+- `PtyError::SpawnFailed { program, message }` for a missing absolute executable.
+
 ### 3.2 Session lifecycle
 
-States: `Spawning → Running → Exiting → Exited → Closed`, plus `Failed` from `Spawning`.
+States: `Spawning → Running → Exiting → Exited → Closed`, plus `Failed` from `Spawning` (exposed via `PtySession::state()`).
 
 **Spawn**
 1. Resolve the profile (§6): executable, args, cwd, env overrides.
-2. Validate cwd. If it does not exist or is not a directory, fall back to the user's home directory and report a non-fatal warning to the UI.
+2. Validate cwd. If it does not exist or is not a directory, fall back to the user's home directory and report a non-fatal warning to the UI. The resolved cwd is returned on `SpawnedSession.cwd`.
 3. Open the PTY at the pane's current cols/rows. Pixel size is set to `cols × cell_width` and `rows × cell_height` when known, otherwise 0.
 4. Build the environment (§3.7) and spawn.
 5. On Unix, drop the slave handle in the parent right after spawn, so the master sees EOF/EIO when the child exits. **Assumption:** `portable-pty` does not keep the slave open itself; verify with an exit test.
 6. Start the reader thread, writer thread and waiter thread (§3.4–§3.6).
-7. Register the session and return a `session_id` (UUID or ULID) to the UI.
+7. Register the session and return a `session_id` (UUID or ULID) to the UI, with the live handle available as `SpawnedSession.session` (`output_rx()`, `shutdown(Duration)`, `PtySession` methods).
 
 **Spawn failure** (missing executable, permission denied, ConPTY unavailable) leaves the pane open with an inline error showing the profile name, the resolved path and the OS error, plus a "Choose another profile" action. It must not crash the app or close other panes.
 
@@ -743,26 +766,45 @@ Validation: colours are `#rgb`, `#rrggbb` or `#rrggbbaa`; missing colours fall b
 
 ## 11. VT conformance test fixtures
 
-### 11.1 Layers
+### 11.1 Fixture layout and goldens (QA harness ruling)
 
-1. **Recorded escape-sequence fixtures (primary, runs in CI on all OSes).**
-   - Each fixture is a pair: `fixtures/vt/<name>.in` (raw bytes, binary-safe) and `fixtures/vt/<name>.grid.json` (expected screen: lines of cells with character, width, foreground, background and attributes; cursor position; modes such as alternate screen, bracketed paste, application cursor keys; scrollback lines where relevant).
-   - A Node test runner loads `@xterm/headless` with the same options and addons as the app, writes the input, waits for the write callback, and serializes the buffer into the grid format for comparison.
-   - Fixtures are grouped by feature: printing and wrapping; cursor movement (CUU/CUD/CUF/CUB/CUP/HVP); erase (ED/EL/ECH); insert/delete lines and chars (IL/DL/ICH/DCH); scroll regions (DECSTBM, SU/SD); SGR (16 colours, 256 colours, truecolor, bold, faint, italic, underline styles, inverse, hidden, strikethrough); alternate screen (1049/1047/47) and restore; save/restore cursor; tab stops; origin mode; autowrap and delayed wrap; wide characters, combining marks, emoji ZWJ sequences; OSC 0/2 titles; OSC 8 hyperlinks; bracketed paste mode; mouse modes; device status and attribute replies (the reply bytes sent back are captured and compared); resize and reflow.
-2. **Recorded real-program sessions.** Capture raw output from real programs with a recorder script: pwsh prompt and PSReadLine editing, cmd `dir`, bash and zsh prompts, `vim` opening and quitting, `htop`/`top`, `less`, `tmux` (Linux/macOS), a progress bar, and a resize mid-stream. Store input plus resize events with offsets, and the expected final grid. Include ConPTY captures from Windows, because ConPTY output differs from native VT output.
-3. **esctest (secondary, scheduled or manual).** esctest/esctest2 (Thomas Dickey) drives a terminal and checks replies. Proposal: nightly/manual until stable; not a PR gate initially.
+Each escape-sequence case is **three files** under `fixtures/vt/` with the same `<name>`:
+
+| File | Content |
+|---|---|
+| `<name>.in` | Raw input bytes as a PTY would deliver them (binary-safe; may contain invalid UTF-8). |
+| `<name>.case.json` | Metadata: `description`, `cols`, `rows`, optional `chunks`, `check_byte_by_byte`, `resizes`, `known_issue`. |
+| `<name>.grid.json` | Golden screen state. |
+
+**Golden format** stores **row text** (`lines`, trailing blanks trimmed) **plus attribute runs** (`attrs`: `{ row, col, len, …flags/colours }`), along with cursor, modes, optional `title`, `osc_events`, and `replies_hex`. See `fixtures/vt/README.md` on the QA harness branch for the informal `rxterm-vt-grid/1` schema.
+
+**Source of truth:** **Rust `rx-vt`** (product headless model when present; until M2, the QA reference model under `crates/rx-vt/tests/support/` may generate and check goldens for the documented subset). Do **not** treat `@xterm/headless` as the oracle for committing goldens.
+
+Fixtures cover: printing and wrapping; cursor movement; erase; insert/delete; scroll regions; SGR (16/256/truecolor and attributes); alternate screen; save/restore cursor; tabs; OSC titles and shell-integration sequences; wide characters; device replies; resize mid-stream.
+
+### 11.2 Layers beyond unit fixtures
+
+1. **`@xterm/headless` cross-check (separate CI job).** Loads the same `.in` fixtures, writes them through `@xterm/headless`, and compares a serialized grid to the committed goldens (or reports intentional deltas). This is a **cross-check**, not the golden generator. Differences that are xterm.js limitations are marked `known_issue` and reported separately.
+2. **Recorded real-program sessions.** Capture raw output from real programs (pwsh, cmd, bash/zsh, vim, htop/top, less, tmux, progress bars, mid-stream resize), including ConPTY captures on Windows.
+3. **esctest (secondary, scheduled or manual).** Nightly/manual until stable; not a PR gate initially.
 4. **vttest (manual).** Interactive checklist with screenshots before M1 closes.
 
-### 11.2 Golden updates
+### 11.3 Golden updates
 
-- Grid goldens are updated only with `--update-goldens` locally, and the diff is reviewed in the PR.
-- A fixture that documents a known xterm.js limitation is marked `known_issue` with a link, and reported separately rather than silently skipped.
+- Update grid goldens only with **`UPDATE_GOLDENS=1`** (for example `UPDATE_GOLDENS=1 cargo test -p rx-vt --test vt_fixtures`), then review the diff in the PR.
+- A fixture that documents a known limitation is marked `known_issue` in `.case.json` and reported separately rather than silently skipped.
 
-### 11.3 CI
+### 11.4 OSC oversize (ruling)
 
-- The fixture runner is a Vitest (or Node test) job in the frontend pipeline and runs on windows-latest, ubuntu-latest and macos-latest.
-- Rust PTY integration tests run real shells per OS (§3.10).
+An OSC payload whose collected bytes would exceed **64 KiB** is **discarded whole**: it is never truncated, never forwarded to title/cwd/shell-integration handlers, and never stored as a partial `osc_events` payload. Implementations keep a **counter** of discarded oversize OSC sequences and emit a **debug log** when one is dropped. (Supersedes any “truncate and keep first 64 KiB” behaviour.)
+
+### 11.5 CI
+
+- **Primary:** `cargo test -p rx-vt --test vt_fixtures` (and chunk-split properties) in the Rust CI matrix on windows-latest, ubuntu-latest and macos-latest.
+- **Cross-check:** a separate job runs the `@xterm/headless` comparer against the same fixtures (Node in `apps/desktop`, dependency `@xterm/headless` pinned with the app’s xterm major).
+- Rust PTY integration tests run real shells per OS (§3.10), behind the harness feature gate until T02–T04 land.
 - Failures upload the actual grid and a text diff as CI artifacts.
+- `.rxrec` harness tests stay **`#[ignore = "M3"]`** on M1; do not gate M1 on recording.
 
 ---
 
@@ -918,7 +960,7 @@ Dependency order: T01 → T02 → T03 → T04 → T05 → T06 → T07 → (T08, 
 
 Prefer the one-job-per-OS CI pattern already used on `v2` feature branches (avoids macOS runner queue cancels). Matrix OSes: `windows-latest`, `ubuntu-latest`, `macos-latest`.
 
-Jobs/steps: `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace`, frontend lint/typecheck/tests, VT fixtures when present, banned animation deps, commit author/trailer check, Tauri build, e2e where supported, benchmarks informational on `main`.
+Jobs/steps: `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace`, `cargo test -p rx-vt --test vt_fixtures` when fixtures are present, separate `@xterm/headless` cross-check job, frontend lint/typecheck/tests, banned animation deps, commit author/trailer check, Tauri build, e2e where supported, benchmarks informational / manual dispatch.
 
 Notes:
 - Ubuntu needs WebKitGTK / Tauri Linux deps.
