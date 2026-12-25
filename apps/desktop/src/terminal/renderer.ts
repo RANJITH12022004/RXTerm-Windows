@@ -57,7 +57,7 @@ async function loadKind(term: Terminal, kind: RendererKind): Promise<RendererHan
   const addon = new WebglAddon();
   let retries = 0;
   let disposed = false;
-  let active: RendererHandle = {
+  const active: RendererHandle = {
     kind: "webgl",
     dispose: () => {
       disposed = true;

@@ -101,7 +101,7 @@ export function chordMatches(
     // Ctrl always passes through to the shell — app chords use Meta only.
     if (event.ctrlKey) return false;
     if (!!chord.meta !== event.metaKey) return false;
-    if (!!chord.ctrl) return false;
+    if (chord.ctrl) return false;
   } else {
     if (!!chord.ctrl !== event.ctrlKey) return false;
     if (!!chord.meta !== event.metaKey) return false;
