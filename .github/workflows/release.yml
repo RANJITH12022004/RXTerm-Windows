@@ -77,6 +77,10 @@ jobs:
         env:
           CI: true
 
+      # TODO(M1/T03 ConPTY): on windows-latest, after bundles exist, install NSIS + MSI
+      # into a temp dir and assert conpty.dll + OpenConsole.exe resolve next to the
+      # app binary (pinned Microsoft.Windows.Console.ConPTY). See docs/releases.md.
+
       - name: Collect release artifacts
         shell: bash
         run: |

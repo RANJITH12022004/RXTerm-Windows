@@ -38,6 +38,14 @@ CI builds are **unsigned** until a certificate and notarization secrets are conf
 - **Recordings:** on-disk flight/manual capture uses binary checksummed **`.rxrec`** files (per the recorder spec). JSONL is not the storage format.
 - **Latency:** acceptance gate is **p95 keystroke-to-paint under 30 ms**; **16 ms** is a stretch goal.
 
+## CI smoke (desktop)
+
+Launch smoke waits for `RXTERM_CI_READY_FILE`, written only after the main window is shown **and** the frontend reports first paint (`ci-frontend-ready` after mount + double `requestAnimationFrame`). It then confirms the process stays alive for a short post-ready hold. A crash between Tauri `setup` and first paint must not pass.
+
+## Deferred: ConPTY installer smoke (Windows)
+
+When bundled ConPTY lands (NuGet `Microsoft.Windows.Console.ConPTY`, M1 / T03 sideload), add a release-workflow step that installs the **NSIS** and **MSI** artifacts and asserts `conpty.dll` + `OpenConsole.exe` resolve next to the app binary (same pin + SHA checks as the fetch script). Not implemented in this workflow yet.
+
 ## Local check
 
 ```bash

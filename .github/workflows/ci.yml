@@ -101,7 +101,9 @@ jobs:
           chmod +x scripts/ci-smoke-launch.sh
           BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
           test -n "$BIN"
-          RXTERM_SMOKE_HOLD_SECS=8 scripts/ci-smoke-launch.sh --xvfb "$BIN"
+          # Ready = window shown + frontend first paint; then stay alive a few seconds.
+          RXTERM_SMOKE_HOLD_SECS=12 RXTERM_SMOKE_POST_READY_SECS=3 \
+            scripts/ci-smoke-launch.sh --xvfb "$BIN"
 
       - name: Smoke-launch (Windows)
         if: runner.os == 'Windows'
@@ -111,8 +113,8 @@ jobs:
           $bin = Get-ChildItem -Path target/release -Filter rxterm-desktop.exe -File -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $bin) { throw "rxterm-desktop.exe not found under target/release" }
           Write-Host "Built $($bin.FullName) ($([math]::Round($bin.Length/1MB, 2)) MiB)"
-          # Real process launch + stay-alive / ready-file gate (fails on crash or early exit).
-          & "$env:GITHUB_WORKSPACE/scripts/ci-smoke-launch.ps1" -Binary $bin.FullName -HoldSecs 8
+          # Ready = window shown + frontend first paint; then stay alive a few seconds.
+          & "$env:GITHUB_WORKSPACE/scripts/ci-smoke-launch.ps1" -Binary $bin.FullName -HoldSecs 12 -PostReadySecs 3
           if ($LASTEXITCODE -ne 0) { throw "Windows smoke failed with exit $LASTEXITCODE" }
 
       - name: Smoke-launch (macOS)
@@ -122,4 +124,5 @@ jobs:
           chmod +x scripts/ci-smoke-launch.sh
           BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
           test -n "$BIN"
-          RXTERM_SMOKE_HOLD_SECS=8 scripts/ci-smoke-launch.sh "$BIN"
+          RXTERM_SMOKE_HOLD_SECS=12 RXTERM_SMOKE_POST_READY_SECS=3 \
+            scripts/ci-smoke-launch.sh "$BIN"
