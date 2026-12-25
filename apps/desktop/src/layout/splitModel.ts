@@ -2,8 +2,9 @@
  * Nested split tree + pane auto-naming (shell + cwd).
  *
  * Display form: "<shell> · <cwd basename>" (home → "~").
- * Duplicates get " (2)", " (3)". A user rename sticks.
- * M1 names use the starting cwd; live updates on cd arrive in M2.
+ * For WSL profiles, `shell` is the distro name (e.g. "Ubuntu · api").
+ * Duplicates get " (2)", " (3)" numbered **per window** (see workspaceModel).
+ * A user rename sticks. M1 names use the starting cwd; live updates on cd arrive in M2.
  */
 
 export type PaneId = string;
@@ -67,6 +68,14 @@ export function cwdBasename(cwd: string, home?: string): string {
   return parts.pop() ?? norm;
 }
 
+/**
+ * Shell label for pane titles. WSL panes use the distro name (e.g. "Ubuntu"),
+ * not "wsl" / "bash".
+ */
+export function wslShellLabel(distroName: string): string {
+  return distroName.replace(/\0/g, "").trim() || "WSL";
+}
+
 /** Auto-name panes: "<shell> · <cwd basename>". */
 export function autoPaneTitle(shellName: string, cwd?: string, home?: string): string {
   const shell = shellName.trim() || "shell";
@@ -74,7 +83,10 @@ export function autoPaneTitle(shellName: string, cwd?: string, home?: string): s
   return `${shell} · ${cwdBasename(cwd, home)}`;
 }
 
-/** Deduplicate against existing display names: "pwsh · RXTerm (2)". */
+/**
+ * Deduplicate against existing display names: "pwsh · RXTerm (2)".
+ * Callers must pass titles from the whole window (all tabs), not a single tab.
+ */
 export function uniquifyPaneName(base: string, existing: Iterable<string>): string {
   const taken = new Set(existing);
   if (!taken.has(base)) return base;
@@ -229,4 +241,25 @@ export function renameLeaf(root: PaneNode, leafId: PaneId, customName: string): 
 export function countLeaves(root: PaneNode): number {
   if (root.kind === "leaf") return 1;
   return root.children.reduce((n, c) => n + countLeaves(c), 0);
+}
+
+/**
+ * Remove a leaf. Returns null if the tree would be empty.
+ * A split with one remaining child is replaced by that child.
+ */
+export function removeLeaf(root: PaneNode, leafId: PaneId): PaneNode | null {
+  if (root.kind === "leaf") {
+    return root.id === leafId ? null : root;
+  }
+
+  const children: PaneNode[] = [];
+  for (const child of root.children) {
+    const next = removeLeaf(child, leafId);
+    if (next) children.push(next);
+  }
+
+  if (children.length === 0) return null;
+  if (children.length === 1) return children[0]!;
+  const sizes = children.map(() => 1 / children.length);
+  return { ...root, children, sizes };
 }

@@ -24,8 +24,11 @@ Prepared 25 Dec 2026 (IST) for Ranjith Kumar Dasari. Project manager: Roxxie.
 9. **Shell exit UI:** `terminal.exitBehavior` = **`keepOpen`** (default) | **`closeOnSuccess`** | **`close`**. Default keepOpen shows `[process exited with code N]` and `Enter to restart, Ctrl+Shift+W to close` (macOS: `Cmd+W`). `closeOnSuccess` auto-closes only when exit code is 0; `close` always auto-closes.
 10. **Splits / focus / resize:** `Alt+Shift+=` side by side, `Alt+Shift+-` stacked. Focus: **Ctrl+Alt+Arrow** on Windows/Linux (plain **Alt+Arrow** must reach the shell); **Cmd+Option+Arrow** on macOS. Resize: **Ctrl+Shift+Alt+Arrow** (Win/Linux); **Cmd+Ctrl+Arrow** (macOS). macOS splits: **Cmd+D** / **Cmd+Shift+D**. All remappable in settings.
 11. **Renderer:** **WebGL → DOM** (no canvas addon; deprecated and removed in xterm 6). Context loss or missing WebGL2 falls back to DOM.
-12. **Pane auto-name:** `"<shell> · <cwd basename>"` (home → `~`); duplicates get ` (2)`, ` (3)`. User rename sticks. M1 uses the starting cwd; live updates on `cd` arrive in M2 with shell integration.
-13. **Test hooks:** expose `window.__RXTERM_TEST__` and the `data-testid` contract only in DEV/test builds; strip from release and assert in CI (see `docs/TEST-HOOKS.md`).
+12. **Pane auto-name:** `"<shell> · <cwd basename>"` (home → `~`); duplicates get ` (2)`, ` (3)` numbered **per window** (across tabs). User rename sticks. M1 uses the starting cwd; live updates on `cd` arrive in M2 with shell integration. **WSL** panes use the **distro name** as the shell label (e.g. `Ubuntu · api`).
+13. **Test hooks:** expose `window.__RXTERM_TEST__` and the `data-testid` contract only in DEV/test builds; strip from release and assert in CI (see `docs/TEST-HOOKS.md`). `getActiveRenderer` returns only `"webgl" | "dom"`.
+14. **Last tab:** closing the last tab **closes the window**.
+15. **Settings UI writes:** preserve JSONC comments and formatting via `jsonc-parser` `modify` / `applyEdits` (never a naïve stringify rewrite).
+16. **Windows ConPTY:** bundle pinned NuGet **`Microsoft.Windows.Console.ConPTY` `1.25.261218001`** (`conpty.dll` + `OpenConsole.exe`, MIT); verify SHA-256 at build time; sideload via `portable-pty`; fall back to system ConPTY with a log line naming which is in use.
 
 ---
 
@@ -65,7 +68,7 @@ Bixxie's M1 acceptance criteria add: "no GSAP/Anime/Barba in dependency tree; co
 
 | Area | M1 deliverable |
 |---|---|
-| PTY | `crates/rx-pty` wrapping `portable-pty` 0.9: spawn, resize, I/O, shutdown, exit status, env and cwd, on ConPTY (Windows) and openpty (Linux, macOS) |
+| PTY | `crates/rx-pty` wrapping `portable-pty` 0.9: spawn, resize, I/O, shutdown, exit status, env and cwd, on ConPTY (Windows; bundled NuGet sideload with system fallback) and openpty (Linux, macOS) |
 | Rendering | xterm.js with the WebGL addon, falling back to DOM (no canvas); fit, unicode11, web-links, search and clipboard addons |
 | IPC | Binary PTY output over a Tauri 2 `Channel`, batched; input through commands; credit-based backpressure |
 | Layout | Tabs, nested horizontal and vertical splits, focus movement, drag reorder |
@@ -281,8 +284,8 @@ Base environment: inherit the app's environment, then apply:
 
 - ConPTY requires Windows 10 version **1809** (build **17763**) or later. **Minimum supported Windows version is 1809**; primary target is **Windows 11** (PM decision).
 - ConPTY keeps its own screen buffer and re-emits VT sequences describing changes. Consequences: output can contain redraws, cursor repositioning and clears that the program did not emit; resize triggers repaints; some sequences may be normalized.
-- Windows ships an inbox `conhost`-based ConPTY that can lag behind the open-source `conpty.dll` + `OpenConsole.exe` from the Windows Terminal project. VS Code bundles the newer one. **Decision for M1:** use the system ConPTY through `portable-pty`. Bundling a newer ConPTY is an open question (§15) to revisit only if fixtures show defects.
-- `portable-pty` on Windows uses ConPTY. RXTerm should refuse to start a session with a clear error on Windows older than 1809 rather than silently degrade.
+- Windows ships an inbox `conhost`-based ConPTY that can lag behind the open-source `conpty.dll` + `OpenConsole.exe` from the Windows Terminal project. **Decision for M1:** bundle pinned NuGet **`Microsoft.Windows.Console.ConPTY` `1.25.261218001`** (MIT) next to the executable. Build fetches the `.nupkg`, verifies **SHA-256** of the package and of `conpty.dll` / `OpenConsole.exe` (`third_party/conpty/manifest.json`, `scripts/fetch-conpty.mjs`), and stages the pair for `portable-pty` sideload. If the pair is missing, fall back to the system ConPTY and log which source is in use (`rx-pty: using bundled ConPTY …` / `rx-pty: using system ConPTY …`).
+- `portable-pty` on Windows uses ConPTY (`LoadLibrary("conpty.dll")` then `kernel32`). RXTerm should refuse to start a session with a clear error on Windows older than 1809 rather than silently degrade.
 - Ctrl+C: sent as byte `0x03` through the input pipe; ConPTY converts it to a console control event for Windows console apps.
 - Encoding: ConPTY uses UTF-8 VT streams. Legacy apps that write OEM code pages can produce mojibake; record as a known limitation and test with `chcp 65001`.
 - Console APIs vs VT: cmd.exe and PowerShell work through ConPTY. Git Bash (MSYS2 runtime) historically needed winpty; modern Git for Windows works with ConPTY, but this must be tested (§13).
@@ -406,10 +409,11 @@ interface Workspace {
 Rules:
 - The split tree lives in the UI (Zustand). The Rust core knows sessions only, not layout.
 - Splitting a leaf replaces it with a split node containing the old leaf and a new leaf. If the parent split has the same direction, insert the new leaf as a sibling instead of nesting, which keeps the tree flat.
-- Closing a leaf removes it; a split with one child is replaced by that child.
+- Closing a leaf removes it; a split with one child is replaced by that child. Closing the last pane in a tab closes the tab. **Closing the last tab closes the window.**
 - Minimum pane size: 10 columns × 3 rows. A split that would go below it is refused with a brief hint.
 - Limits (settings): `tabs.maxTabs` default 32; `splits.maxPanesPerTab` default 16. V1 capped tabs at 8; V2 does not keep that cap.
 - Each leaf owns its `Terminal` instance for its lifetime, even while hidden, so scrollback survives tab switches.
+- Pane auto-names are uniquified **per window** (duplicate ` (2)`, ` (3)` across all tabs in that window). WSL profiles use the distro name as the shell label (e.g. `Ubuntu · api`).
 
 ### 5.2 Keybindings (PM decision: Windows Terminal style)
 
@@ -494,7 +498,7 @@ Settings keys: `profiles.list` (custom and overrides), `profiles.default` (profi
 | PowerShell 7+ (`pwsh`) | `pwsh.exe` on `PATH`; `%ProgramFiles%\\PowerShell\\7\\pwsh.exe`; Microsoft Store app execution alias `%LOCALAPPDATA%\\Microsoft\\WindowsApps\\pwsh.exe` | `pwsh.exe -NoLogo` |
 | Windows PowerShell 5.1 | `%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe` | `powershell.exe -NoLogo` |
 | Command Prompt | `%ComSpec%` or `%SystemRoot%\\System32\\cmd.exe` | `cmd.exe` |
-| WSL distros | Run `wsl.exe --list --quiet` with a timeout (about 3 s). Output is **UTF-16LE**; decode it, strip NULs, CR and BOM, drop empty lines. Skip if `wsl.exe` is missing or returns an error. Optionally read distro names from `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss` to avoid starting WSL. | `wsl.exe -d <distro> --cd ~` |
+| WSL distros | Run `wsl.exe --list --quiet` with a timeout (about 3 s). Output is **UTF-16LE**; decode it, strip NULs, CR and BOM, drop empty lines. Skip if `wsl.exe` is missing or returns an error. Optionally read distro names from `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss` to avoid starting WSL. Profile display name and pane **shell label** are the distro name (e.g. pane title `Ubuntu · api`), not `wsl` / `bash`. | `wsl.exe -d <distro> --cd ~` |
 | Git Bash | `git.exe` on `PATH` (then `..\\bin\\bash.exe` relative to `cmd`); `%ProgramFiles%\\Git\\bin\\bash.exe`; `%ProgramFiles(x86)%\\Git\\bin\\bash.exe`; `%LOCALAPPDATA%\\Programs\\Git\\bin\\bash.exe`; registry `HKLM\\SOFTWARE\\GitForWindows\\InstallPath` | `bash.exe -i -l` |
 | Default profile | `profiles.default` if set; otherwise pwsh if installed, else Windows PowerShell | |
 
@@ -591,7 +595,7 @@ When bracketed paste is on, multi-line pastes go straight through, because the s
 
 ### 9.1 Format and location (PM decision: JSONC)
 
-- One **JSONC** file, `settings.json`, UTF-8, pretty-printed. Comments (`//`, `/* */`) are allowed for humans editing the file. The app strips comments on parse. The settings UI may rewrite the file without preserving comments (document this). A JSON Schema (`spec/settings-1.schema.json`) supports editor autocomplete.
+- One **JSONC** file, `settings.json`, UTF-8, pretty-printed. Comments (`//`, `/* */`) are allowed for humans editing the file. The app strips comments on parse. **Settings UI writes must preserve comments and formatting** using a JSONC-aware edit (`jsonc-parser` `modify` / `applyEdits` on the frontend; never `JSON.stringify` of the whole document). A JSON Schema (`spec/settings-1.schema.json`) supports editor autocomplete.
 - Location, using the OS config directory:
 
 | OS | Path |
@@ -685,7 +689,7 @@ A JSON Schema file `spec/settings-1.schema.json` is generated from or checked ag
 
 ### 9.6 Settings tests
 
-- Unit: defaults, validation table, migrations, override merging, keybinding parsing, JSONC comment stripping.
+- Unit: defaults, validation table, migrations, override merging, keybinding parsing, JSONC comment stripping, **JSONC-preserving UI edits** (`setJsoncPath` keeps `//` and `/* */` comments).
 - Integration: write the file externally and assert the UI receives `settings_changed` within 1 s on each OS; corrupt the file and assert the last good settings stay active.
 
 ---
@@ -883,7 +887,7 @@ Paths follow §2.2 mapping onto the M0 layout.
 
 **T01. M1 ADR and dependency check**
 - Files: `docs/adr/m1-*.md`, `apps/desktop/package.json`, workspace `Cargo.toml`.
-- Work: record decisions: xterm.js version, renderer fallback order, IPC transport, settings format (**JSONC**) and paths, ligature approach, ConPTY source (system), Windows minimum 1809, keybinding style, session restore deferred. Add `portable-pty` 0.9, `@xterm/*` packages. Confirm no GSAP/Anime/Barba/Motion.
+- Work: record decisions: xterm.js version, renderer fallback order, IPC transport, settings format (**JSONC**) and paths, ligature approach, ConPTY source (**bundled NuGet sideload + system fallback**), Windows minimum 1809, keybinding style, session restore deferred. Add `portable-pty` 0.9, `@xterm/*` packages. Confirm no GSAP/Anime/Barba/Motion.
 - Done: ADRs committed; project builds on all three OSes.
 - Tests: CI green; dependency ban check passes.
 
@@ -966,10 +970,15 @@ Notes:
 | 2 | Keep V1 themes as built-ins? | Still open for product; optional built-ins OK for now |
 | 3 | Session restore in M1? | **No — M2** |
 | 4 | Minimum Windows? | **1809 (17763)**; primary Windows 11 |
-| 5 | Exit behaviour default? | Still `close` as drafted unless changed later |
-| 6 | Plain JSON vs comments? | **JSONC** + JSON Schema |
+| 5 | Exit behaviour default? | **`keepOpen`** (`terminal.exitBehavior`: keepOpen \| closeOnSuccess \| close) |
+| 6 | Plain JSON vs comments? | **JSONC** + JSON Schema; UI saves preserve comments via `jsonc-parser` |
 | 7 | Repo layout after rewrite? | **Keep M0 layout**; map §2.1 → §2.2 |
-| 8–12 | portable-pty / ConPTY bundle / canvas addon / xterm pin / WSL in CI | Verify during T01–T04; WSL CI assumed skip |
+| 8 | ConPTY bundle? | **Yes** — NuGet `Microsoft.Windows.Console.ConPTY` **1.25.261218001**, SHA-256 verify, sideload, system fallback + log |
+| 9–12 | portable-pty / canvas addon / xterm pin / WSL in CI | portable-pty 0.9; **no canvas**; xterm 5.5; WSL CI assumed skip |
+| 13 | Last tab closes window? | **Yes** |
+| 14 | Duplicate pane names scope? | **Per window** |
+| 15 | WSL pane shell label? | **Distro name** (e.g. `Ubuntu · api`) |
+| 16 | Pane focus chord? | **Ctrl+Alt+Arrow** (Win/Linux); plain Alt+Arrow → PTY |
 
 ### 15.3 Assumptions made in this spec
 

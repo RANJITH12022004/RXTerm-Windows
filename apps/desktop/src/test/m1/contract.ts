@@ -6,7 +6,8 @@
 export const RXTERM_TEST_HOOK_VERSION = 1 as const;
 
 export type TestOs = "windows" | "linux" | "macos";
-export type TestRenderer = "webgl" | "canvas" | "dom";
+/** Active xterm renderer — canvas addon is not used (WebGL → DOM only). */
+export type TestRenderer = "webgl" | "dom";
 export type TestAddon =
   | "webgl"
   | "fit"

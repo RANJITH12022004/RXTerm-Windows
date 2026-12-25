@@ -59,3 +59,7 @@ desktop.ini
 coverage/
 .nyc_output/
 *.lcov
+
+# Bundled ConPTY binaries (fetched + SHA-verified at build time)
+third_party/conpty/out/
+apps/desktop/src-tauri/conpty/

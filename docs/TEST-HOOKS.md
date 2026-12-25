@@ -26,7 +26,7 @@ xterm.js draws the terminal to a canvas (WebGL) and, in the DOM fallback, to row
 | `getBuffer(paneId?)` | `BufferSnapshot` | Alternate screen, bracketed paste, scrollback, sizes |
 | `getSelectionText(paneId?)` | `string` | Copy tests (CLP-01) |
 | `getTerminalSize(paneId?)` | `{ cols, rows }` | Resize and zoom |
-| `getActiveRenderer(paneId?)` | `"webgl" \| "dom"` | WebGL default and DOM fallback (canvas not used) |
+| `getActiveRenderer(paneId?)` | `"webgl" \| "dom"` only | WebGL default and DOM fallback (canvas not used; contract forbids other values) |
 | `getLoadedAddons(paneId?)` | `("webgl" \| "fit" \| "search" \| "web-links" \| "unicode11" \| "clipboard")[]` | Addon set (no canvas) |
 | `simulateWebglContextLoss(paneId?)` | `void` | Calls `WEBGL_lose_context` (ADD-02) |
 | `getPaneTree()` | `WorkspaceSnapshot` | Tabs / nested splits |

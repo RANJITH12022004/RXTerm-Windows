@@ -9,6 +9,7 @@
 //! Headless VT / `VtView` lives in `rx-vt-api` (separate ownership) and is **not**
 //! defined here; M2 implements that trait on the real VT model.
 
+pub mod conpty;
 pub mod cwd;
 pub mod env;
 pub mod error;
@@ -20,6 +21,11 @@ pub mod session;
 pub mod shutdown;
 pub mod size;
 pub mod spawn;
+
+pub use conpty::{
+    detect_conpty_source, log_conpty_source, ConptySource, CONPTY_PACKAGE_ID,
+    CONPTY_PACKAGE_VERSION,
+};
 
 pub use cwd::{resolve_cwd, ResolvedCwd};
 pub use env::EnvBuilder;

@@ -5,10 +5,12 @@ import {
   createLeaf,
   createTab,
   cwdBasename,
+  removeLeaf,
   renameLeaf,
   splitLeaf,
   uniquifyPaneName,
   updateLeafCwd,
+  wslShellLabel,
 } from "./splitModel";
 
 describe("splitModel", () => {
@@ -20,12 +22,28 @@ describe("splitModel", () => {
     expect(autoPaneTitle("pwsh", "C:\\Users\\ranjith", "C:\\Users\\ranjith")).toBe("pwsh · ~");
   });
 
+  it("uses the WSL distro name as the shell label", () => {
+    expect(wslShellLabel("Ubuntu")).toBe("Ubuntu");
+    expect(autoPaneTitle(wslShellLabel("Ubuntu"), "/home/user/api")).toBe("Ubuntu · api");
+  });
+
   it("deduplicates pane names", () => {
     expect(uniquifyPaneName("pwsh · RXTerm", [])).toBe("pwsh · RXTerm");
     expect(uniquifyPaneName("pwsh · RXTerm", ["pwsh · RXTerm"])).toBe("pwsh · RXTerm (2)");
     expect(
       uniquifyPaneName("pwsh · RXTerm", ["pwsh · RXTerm", "pwsh · RXTerm (2)"]),
     ).toBe("pwsh · RXTerm (3)");
+  });
+
+  it("removes a leaf and flattens a single-child split", () => {
+    const a = createLeaf("default", "bash", "/home");
+    const b = createLeaf("default", "bash", "/tmp", undefined, {
+      existingTitles: [a.session.title],
+    });
+    const split = splitLeaf(a, a.id, "row", b);
+    const next = removeLeaf(split, a.id);
+    expect(next?.kind).toBe("leaf");
+    if (next?.kind === "leaf") expect(next.id).toBe(b.id);
   });
 
   it("keeps a user rename stuck when cwd updates", () => {
