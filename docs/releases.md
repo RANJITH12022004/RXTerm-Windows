@@ -23,7 +23,7 @@ The [Release](../.github/workflows/release.yml) workflow builds on `windows-late
 
 ## Authentication
 
-Releases use the workflow’s default **`GITHUB_TOKEN`** with `contents: write` (declared in the workflow). No extra PAT is required while everything lives in this repo.
+The Release workflow defaults to **`contents: read`**. Only the **publish** job elevates to **`contents: write`** so it can create/update the GitHub Release with `GITHUB_TOKEN`. Build jobs stay read-only. No extra PAT is required while everything lives in this repo.
 
 If `GITHUB_TOKEN` is unavailable or lacks permission, the publish job exits with a clear error and does not create a half-published release.
 
@@ -31,7 +31,7 @@ If `GITHUB_TOKEN` is unavailable or lacks permission, the publish job exits with
 
 ## Signing
 
-CI builds are **unsigned** until a certificate and notarization secrets are configured. Users may see OS install warnings; that is expected for M0–M8 style automation.
+**Installers are unsigned for now.** Code signing and notarization wait on platform certificates and CI secrets (Windows Authenticode, macOS Developer ID + notarization, optional Linux packaging signatures). Until those are configured, users may see OS trust warnings on download/install; that is expected.
 
 ## Recording and latency (product gates)
 

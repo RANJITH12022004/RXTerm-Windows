@@ -5,8 +5,9 @@ on:
     tags:
       - "v*"
 
+# Least privilege: build jobs only need read. Publish gets write below.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -113,6 +114,8 @@ jobs:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
