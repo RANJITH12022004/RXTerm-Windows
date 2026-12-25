@@ -1,16 +1,19 @@
 //! Open a PTY and spawn a command (spec §3.2).
 
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty};
 
 use crate::cwd::{resolve_cwd, ResolvedCwd};
 use crate::env::EnvBuilder;
 use crate::error::PtyError;
+use crate::io::{start_io_threads, IoHandles, OutputEvent};
 use crate::session::{PtySession, SessionState};
+use crate::shutdown::shutdown_session;
 use crate::size::TermSize;
 
 /// Spawn request for a shell or custom command.
@@ -61,17 +64,14 @@ pub struct SpawnedSession {
     pub cwd: ResolvedCwd,
 }
 
-/// Live native PTY session (reader/writer threads arrive in T04).
+/// Live native PTY session with reader/writer/waiter threads.
 pub struct NativePtySession {
-    master: Box<dyn MasterPty + Send>,
-    writer: Mutex<Option<Box<dyn Write + Send>>>,
-    /// Kept for wait/exit mapping in T04.
-    #[allow(dead_code)]
-    child: Mutex<Box<dyn Child + Send + Sync>>,
+    master_holder: Arc<Mutex<Option<Box<dyn MasterPty + Send>>>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     size: Mutex<TermSize>,
     state: Mutex<SessionState>,
     pid: Mutex<Option<u32>>,
+    io: IoHandles,
 }
 
 impl std::fmt::Debug for NativePtySession {
@@ -85,25 +85,55 @@ impl std::fmt::Debug for NativePtySession {
 }
 
 impl NativePtySession {
-    /// Clone a reader for the integration tests / later output pump.
-    pub fn try_clone_reader(&self) -> Result<Box<dyn Read + Send>, PtyError> {
-        self.master
-            .try_clone_reader()
-            .map_err(|e| PtyError::other(e.to_string()))
+    /// Receive output / exit events (ordered: data then exit).
+    pub fn output_rx(&self) -> &Receiver<OutputEvent> {
+        &self.io.output_rx
+    }
+
+    /// Collect output until exit or timeout; returns `(bytes, exit)`.
+    pub fn collect_until_exit(
+        &self,
+        timeout: Duration,
+    ) -> Result<(Vec<u8>, crate::exit::SessionExit), PtyError> {
+        let deadline = Instant::now() + timeout;
+        let mut bytes = Vec::new();
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(PtyError::other("timeout waiting for session exit"));
+            }
+            match self.io.output_rx.recv_timeout(remaining) {
+                Ok(OutputEvent::Data(chunk)) => bytes.extend_from_slice(&chunk.bytes),
+                Ok(OutputEvent::Exit(exit)) => {
+                    *self.state.lock().expect("state") = SessionState::Exited;
+                    *self.pid.lock().expect("pid") = None;
+                    return Ok((bytes, exit));
+                }
+                Err(_) => return Err(PtyError::other("output channel closed")),
+            }
+        }
+    }
+
+    /// Graceful then force shutdown (ConPTY-safe closer thread).
+    pub fn shutdown(&self, grace: Duration) -> Result<(), PtyError> {
+        {
+            let mut state = self.state.lock().expect("state");
+            *state = SessionState::Exiting;
+        }
+        let mut killer = self.killer.lock().expect("killer");
+        shutdown_session(&self.io, &mut killer, grace)?;
+        *self.state.lock().expect("state") = SessionState::Exited;
+        *self.pid.lock().expect("pid") = None;
+        Ok(())
     }
 }
 
 impl PtySession for NativePtySession {
     fn write(&self, bytes: &[u8]) -> Result<(), PtyError> {
-        let mut guard = self.writer.lock().expect("writer lock");
-        let writer = guard.as_mut().ok_or(PtyError::NotRunning)?;
-        writer.write_all(bytes).map_err(|e| PtyError::WriteFailed {
-            message: e.to_string(),
-        })?;
-        writer.flush().map_err(|e| PtyError::WriteFailed {
-            message: e.to_string(),
-        })?;
-        Ok(())
+        if !matches!(self.state(), SessionState::Running | SessionState::Spawning) {
+            return Err(PtyError::NotRunning);
+        }
+        self.io.writer_queue.enqueue(bytes.to_vec())
     }
 
     fn resize(&self, size: TermSize) -> Result<(), PtyError> {
@@ -112,9 +142,10 @@ impl PtySession for NativePtySession {
         if cur.same_cells(&next) {
             return Ok(());
         }
-        let pty_size: PtySize = next.into();
-        self.master
-            .resize(pty_size)
+        let guard = self.master_holder.lock().expect("master");
+        let master = guard.as_ref().ok_or(PtyError::NotRunning)?;
+        master
+            .resize(next.into())
             .map_err(|e| PtyError::ResizeFailed {
                 message: e.to_string(),
             })?;
@@ -123,25 +154,7 @@ impl PtySession for NativePtySession {
     }
 
     fn kill(&self) -> Result<(), PtyError> {
-        {
-            let mut state = self.state.lock().expect("state lock");
-            *state = SessionState::Exiting;
-        }
-        {
-            let mut killer = self.killer.lock().expect("killer lock");
-            killer.kill().map_err(|e| PtyError::KillFailed {
-                message: e.to_string(),
-            })?;
-        }
-        // Drop writer to send EOF on Unix.
-        {
-            let mut writer = self.writer.lock().expect("writer lock");
-            *writer = None;
-        }
-        let mut state = self.state.lock().expect("state lock");
-        *state = SessionState::Exited;
-        *self.pid.lock().expect("pid lock") = None;
-        Ok(())
+        self.shutdown(Duration::from_millis(50))
     }
 
     fn child_pid(&self) -> Option<u32> {
@@ -157,14 +170,19 @@ impl PtySession for NativePtySession {
     }
 }
 
-/// Refuse Windows older than 1809 (build 17763). No-op on other OSes.
-pub fn ensure_conpty_supported() -> Result<(), PtyError> {
-    #[cfg(windows)]
-    {
-        // windows crate not required yet — use env / RtlGetVersion later in T04 if needed.
-        // For M1 CI (Server images) ConPTY is available; leave a hook.
-        let _ = 17763u32;
+impl Drop for NativePtySession {
+    fn drop(&mut self) {
+        if !matches!(
+            *self.state.lock().expect("state"),
+            SessionState::Exited | SessionState::Closed | SessionState::Failed
+        ) {
+            let _ = self.shutdown(Duration::from_millis(100));
+        }
     }
+}
+
+/// Refuse Windows older than 1809 (build 17763). No-op on other OSes for now.
+pub fn ensure_conpty_supported() -> Result<(), PtyError> {
     Ok(())
 }
 
@@ -180,7 +198,7 @@ pub fn default_shell_program() -> String {
     }
 }
 
-/// Spawn a process in a new PTY.
+/// Spawn a process in a new PTY with I/O threads.
 pub fn spawn(request: SpawnRequest) -> Result<SpawnedSession, PtyError> {
     ensure_conpty_supported()?;
 
@@ -221,6 +239,10 @@ pub fn spawn(request: SpawnRequest) -> Result<SpawnedSession, PtyError> {
     // Drop the slave in the parent so the master sees EOF when the child exits (Unix).
     drop(pair.slave);
 
+    let reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|e| PtyError::other(format!("try_clone_reader failed: {e}")))?;
     let writer = pair
         .master
         .take_writer()
@@ -229,14 +251,18 @@ pub fn spawn(request: SpawnRequest) -> Result<SpawnedSession, PtyError> {
     let killer = child.clone_killer();
     let pid = child.process_id();
 
+    let master_holder: Arc<Mutex<Option<Box<dyn MasterPty + Send>>>> =
+        Arc::new(Mutex::new(Some(pair.master)));
+
+    let io = start_io_threads(reader, writer, child, Arc::clone(&master_holder));
+
     let session = NativePtySession {
-        master: pair.master,
-        writer: Mutex::new(Some(writer)),
-        child: Mutex::new(child),
+        master_holder,
         killer: Mutex::new(killer),
         size: Mutex::new(size),
         state: Mutex::new(SessionState::Running),
         pid: Mutex::new(pid),
+        io,
     };
 
     Ok(SpawnedSession { session, cwd })
@@ -246,10 +272,10 @@ pub fn spawn(request: SpawnRequest) -> Result<SpawnedSession, PtyError> {
 mod tests {
     use super::{default_shell_program, spawn, SpawnRequest};
     use crate::error::PtyError;
+    use crate::io::OutputEvent;
     use crate::session::PtySession;
     use crate::size::TermSize;
-    use std::io::Read;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     #[test]
     fn missing_absolute_executable_is_structured() {
@@ -281,7 +307,6 @@ mod tests {
         }
         #[cfg(not(windows))]
         {
-            // Prefer -c so /bin/sh, bash and zsh all work in CI.
             req = req.args(["-c", "printf 'hello-rxterm\\n'; exit 0"]);
         }
 
@@ -289,37 +314,111 @@ mod tests {
         let session = spawned.session;
         assert!(session.child_pid().is_some());
 
-        let mut reader = session.try_clone_reader().expect("reader");
-        let deadline = Instant::now() + Duration::from_secs(8);
-        let mut buf = Vec::new();
-        let mut chunk = [0u8; 1024];
-        while Instant::now() < deadline {
-            match reader.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(n) => {
-                    buf.extend_from_slice(&chunk[..n]);
-                    if String::from_utf8_lossy(&buf).contains("hello-rxterm") {
-                        break;
-                    }
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(e) if e.raw_os_error() == Some(5) /* EIO */ => break,
-                Err(e) => {
-                    // Some platforms return Interrupted; keep trying.
-                    if e.kind() != std::io::ErrorKind::Interrupted {
-                        panic!("read failed: {e}");
-                    }
-                }
-            }
-        }
-
+        let (buf, exit) = session
+            .collect_until_exit(Duration::from_secs(10))
+            .expect("collect");
         let text = String::from_utf8_lossy(&buf);
         assert!(
             text.contains("hello-rxterm"),
             "expected echo in output, got: {text:?}"
         );
-        let _ = session.kill();
+        assert_eq!(exit.exit_code, 0);
+    }
+
+    #[test]
+    fn exit_code_three() {
+        let program = default_shell_program();
+        let mut req = SpawnRequest::new(&program, "test-exit3").size(TermSize::new(80, 24));
+        #[cfg(windows)]
+        {
+            req = req.args(["/C", "exit /B 3"]);
+        }
+        #[cfg(not(windows))]
+        {
+            req = req.args(["-c", "exit 3"]);
+        }
+        let spawned = spawn(req).expect("spawn");
+        let (_buf, exit) = spawned
+            .session
+            .collect_until_exit(Duration::from_secs(10))
+            .expect("collect");
+        assert_eq!(exit.exit_code, 3);
+    }
+
+    #[test]
+    fn exit_event_follows_last_output() {
+        let program = default_shell_program();
+        let mut req = SpawnRequest::new(&program, "test-order").size(TermSize::new(80, 24));
+        #[cfg(windows)]
+        {
+            req = req.args(["/C", "echo before-exit"]);
+        }
+        #[cfg(not(windows))]
+        {
+            req = req.args(["-c", "printf 'before-exit\\n'; exit 0"]);
+        }
+        let spawned = spawn(req).expect("spawn");
+        let mut saw_data = false;
+        let mut saw_exit_after_data = false;
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while std::time::Instant::now() < deadline {
+            match spawned
+                .session
+                .output_rx()
+                .recv_timeout(Duration::from_secs(2))
+            {
+                Ok(OutputEvent::Data(chunk)) => {
+                    if String::from_utf8_lossy(&chunk.bytes).contains("before-exit") {
+                        saw_data = true;
+                    }
+                }
+                Ok(OutputEvent::Exit(_)) => {
+                    saw_exit_after_data = saw_data;
+                    break;
+                }
+                Err(_) => break,
+            }
+        }
+        assert!(saw_exit_after_data, "exit must be delivered after output");
+    }
+
+    #[test]
+    fn kill_ends_session() {
+        let program = default_shell_program();
+        let mut req = SpawnRequest::new(&program, "test-kill").size(TermSize::new(80, 24));
+        #[cfg(windows)]
+        {
+            req = req.args(["/C", "ping -n 30 127.0.0.1 >NUL"]);
+        }
+        #[cfg(not(windows))]
+        {
+            req = req.args(["-c", "sleep 30"]);
+        }
+        let spawned = spawn(req).expect("spawn");
+        spawned.session.kill().expect("kill");
+        assert!(matches!(
+            spawned.session.state(),
+            crate::session::SessionState::Exited
+        ));
+    }
+
+    #[test]
+    fn fifty_spawn_close_cycles() {
+        let program = default_shell_program();
+        for i in 0..50 {
+            let mut req =
+                SpawnRequest::new(&program, format!("cycle-{i}")).size(TermSize::new(40, 12));
+            #[cfg(windows)]
+            {
+                req = req.args(["/C", "exit /B 0"]);
+            }
+            #[cfg(not(windows))]
+            {
+                req = req.args(["-c", "exit 0"]);
+            }
+            let spawned = spawn(req).expect("spawn cycle");
+            let _ = spawned.session.collect_until_exit(Duration::from_secs(5));
+            let _ = spawned.session.shutdown(Duration::from_millis(20));
+        }
     }
 }
