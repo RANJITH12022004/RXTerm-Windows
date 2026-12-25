@@ -3,8 +3,9 @@ name = "rx-pty"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "RXTerm V2 pty crate (stub)"
+description = "RXTerm V2 PTY abstraction (portable-pty 0.9)"
 authors.workspace = true
 
 [dependencies]
+portable-pty = { workspace = true }
 
