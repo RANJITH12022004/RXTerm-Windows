@@ -1,0 +1,49 @@
+{
+  "schema": "rxs",
+  "version": "1.0",
+  "kind": "bug_capture",
+  "generator": { "app": "RXTerm", "version": "2.0.0" },
+  "created_at": "2026-12-25T21:30:00+05:30",
+  "session": {
+    "id": "01JHEXAMPLE",
+    "host_os": "Windows 11 24H2",
+    "shell": "pwsh 7.5",
+    "term": { "cols": 140, "rows": 38 },
+    "cwd_start": "~/projects/api"
+  },
+  "redaction": {
+    "applied": true,
+    "policy": "default",
+    "counts": { "api_key": 1 },
+    "placeholder_format": "[REDACTED:<type>:<n>]"
+  },
+  "summary": {
+    "commands": 2,
+    "failed": 1,
+    "text": "npm test failed: Cannot find module './config'."
+  },
+  "note": "Expected tests to pass after adding config.ts.",
+  "commands": [
+    {
+      "seq": 1,
+      "command": "cd ~/projects/api",
+      "cwd": "~/projects/api",
+      "exit_code": 0,
+      "duration_ms": 12,
+      "output": "",
+      "source": "typed",
+      "boundary_confidence": "high"
+    },
+    {
+      "seq": 2,
+      "command": "npm test",
+      "cwd": "~/projects/api",
+      "git": { "branch": "main", "dirty": true },
+      "exit_code": 1,
+      "duration_ms": 4820,
+      "output": "Error: Cannot find module './config'",
+      "source": "typed",
+      "boundary_confidence": "high"
+    }
+  ]
+}
