@@ -25,16 +25,31 @@ pub fn shutdown_session(
 
     std::thread::sleep(grace.min(Duration::from_millis(50)));
 
-    // Force kill if still alive (ChildKiller is idempotent enough for our tests).
-    killer.kill().map_err(|e| PtyError::KillFailed {
-        message: e.to_string(),
-    })?;
+    // Force kill if still alive. ClosePseudoConsole can already have ended the
+    // child; Windows then reports TerminateProcess failure with os error 0.
+    if let Err(e) = killer.kill() {
+        if !io.child_exited() {
+            // Waiter may lag the ConPTY close by a few milliseconds.
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if !io.child_exited() && !kill_already_gone(&e.to_string()) {
+            return Err(PtyError::KillFailed {
+                message: e.to_string(),
+            });
+        }
+    }
 
     // Platform-specific: try to reap process tree remnants.
     crate::platform::force_kill_tree_best_effort();
 
     // Give threads a moment; join_all is unbounded but shells exit quickly in tests.
     let _ = JOIN_TIMEOUT;
+    io.join_closer();
     io.join_all();
     Ok(())
+}
+
+fn kill_already_gone(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("os error 0") || lower.contains("no such process") || lower.contains("not found")
 }
