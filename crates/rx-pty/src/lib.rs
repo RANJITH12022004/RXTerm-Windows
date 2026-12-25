@@ -4,20 +4,29 @@
 //! and later milestones can add platforms without changing callers.
 //!
 //! **Note:** `portable-pty` 0.9 exposes [`portable_pty::ChildKiller::clone_killer`],
-//! so the kill handle can live apart from the wait thread (verified for T02/T04).
+//! so the kill handle can live apart from the wait thread.
+//!
+//! Headless VT / `VtView` lives in `rx-vt-api` (separate ownership) and is **not**
+//! defined here; M2 implements that trait on the real VT model.
 
 pub mod cwd;
 pub mod env;
 pub mod error;
+pub mod exit;
 pub mod fake;
+pub mod io;
+pub mod platform;
 pub mod session;
+pub mod shutdown;
 pub mod size;
 pub mod spawn;
 
 pub use cwd::{resolve_cwd, ResolvedCwd};
 pub use env::EnvBuilder;
 pub use error::PtyError;
+pub use exit::SessionExit;
 pub use fake::FakePty;
+pub use io::{OutputChunk, OutputEvent, OutputFanout, OutputTap, WriterQueue};
 pub use session::{PtySession, SessionState};
 pub use size::{TermSize, MIN_COLS, MIN_ROWS};
 pub use spawn::{
