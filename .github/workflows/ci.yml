@@ -107,10 +107,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $bin = Get-ChildItem -Path target/release -Filter rxterm-desktop.exe -File -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $bin) { throw "rxterm-desktop.exe not found" }
-          Write-Host "Built $($bin.FullName)"
-          & scripts/ci-smoke-launch.ps1 -Binary $bin.FullName -HoldSecs 8
+          if (-not $bin) { throw "rxterm-desktop.exe not found under target/release" }
+          Write-Host "Built $($bin.FullName) ($([math]::Round($bin.Length/1MB, 2)) MiB)"
+          # Real process launch + stay-alive / ready-file gate (fails on crash or early exit).
+          & "$env:GITHUB_WORKSPACE/scripts/ci-smoke-launch.ps1" -Binary $bin.FullName -HoldSecs 8
+          if ($LASTEXITCODE -ne 0) { throw "Windows smoke failed with exit $LASTEXITCODE" }
 
       - name: Smoke-launch (macOS)
         if: runner.os == 'macOS'

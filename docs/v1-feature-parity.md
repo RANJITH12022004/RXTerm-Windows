@@ -31,7 +31,7 @@ Animation libraries (GSAP / Anime.js / Barba.js) are **not** carried forward; mo
 | Open snippets (`Ctrl+Shift+S`) | `useShortcuts.js` | **M6** | |
 | Session recording toggle (`Ctrl+Shift+R`) | `TitleBar.jsx`, shortcuts, README | **M3** | Flight recorder off by default (ADR 0003); manual REC |
 | Session replay (speed, scrub) | `ReplayView.jsx`, Screenshots garbled-replay lesson | **M3** | Deterministic + keyframes; fix V1 resize bugs |
-| `.nexrec` proprietary recordings | README, plan §2 | **M8** (import best-effort) | V2 primary format is RXS / internal segments |
+| `.nexrec` proprietary recordings | README, plan §2 | **M8** (import best-effort) | V2 recording storage is binary checksummed **`.rxrec`** (not JSONL); RXS remains the public export |
 | SQLite command / snippet / session store | README architecture, committed `rxterm.db` (removed) | **M2**–**M5** | Fresh schema; no keystroke logging |
 | Gemini / cloud AI provider | `ai_bridge.py`, `package.json` context | **M6** | BYOK + local providers; off until configured |
 | Electron installer (NSIS) | `package.json` build.win | **M8** | Replaced by Tauri NSIS/MSI; see `docs/releases.md` |

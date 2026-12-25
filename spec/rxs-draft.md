@@ -17,7 +17,7 @@ RXS (RXTerm Session export) is the AI-readable export produced by bug capture an
 | `<name>.partNN.rxs.md` | Chunks split on command boundaries when over the size budget (~24k tokens default) |
 | `.rxbundle` | Zip of the above when sharing several files, plus a manifest of SHA-256 hashes |
 
-Internal flight-recorder segments may use JSONL for crash safety; JSONL is **not** the public export contract.
+On-disk recording storage is binary checksummed **`.rxrec`** (not JSONL). JSONL is **not** the recording or public export contract; RXS JSON is the interchange format.
 
 ## JSON document (canonical)
 

@@ -33,6 +33,11 @@ If `GITHUB_TOKEN` is unavailable or lacks permission, the publish job exits with
 
 CI builds are **unsigned** until a certificate and notarization secrets are configured. Users may see OS install warnings; that is expected for M0–M8 style automation.
 
+## Recording and latency (product gates)
+
+- **Recordings:** on-disk flight/manual capture uses binary checksummed **`.rxrec`** files (per the recorder spec). JSONL is not the storage format.
+- **Latency:** acceptance gate is **p95 keystroke-to-paint under 30 ms**; **16 ms** is a stretch goal.
+
 ## Local check
 
 ```bash
