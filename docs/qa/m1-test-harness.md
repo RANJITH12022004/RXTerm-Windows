@@ -8,7 +8,7 @@ Branch: `qa/m1-harness` (local). Base: `v2` @ `77ed57a`.
 |---|---|---|
 | VT fixtures vs reference model | `cargo test -p rx-vt --test vt_fixtures` | 30 seeded cases; chunk-invariance per fixture |
 | VT chunk-split property tests | `cargo test -p rx-vt --test vt_chunk_proptest` | proptest, 256 cases each |
-| .rxrec integrity/recovery/replay | `cargo test -p rx-record --test rxrec_integrity` | reference codec + fixtures/rxrec |
+| .rxrec integrity/recovery/replay | `cargo test -p rx-record --test rxrec_integrity` | **`#[ignore = "M3"]`** — recording is M3; M1 only builds the PTY output tap |
 | RXS goldens + schema + asciicast v3 shape | `cargo test -p rx-export --test rxs_roundtrip` | schema check needs `npm ci` in apps/desktop |
 | VT throughput bench | `cargo bench -p rx-vt --bench vt_throughput` | reference model |
 | OSC scan bench | `cargo bench -p rx-shellint --bench osc_scan` | reference scanner |
@@ -23,7 +23,8 @@ Branch: `qa/m1-harness` (local). Base: `v2` @ `77ed57a`.
 | rx-pty real-shell integration | `crates/rx-pty/tests/pty_integration.rs`, feature `qa-pty-api` | rx-pty T02-T04 API lands |
 | PTY echo latency bench | `crates/rx-pty/benches/pty_echo_latency.rs`, feature `qa-pty-api` | same |
 | Product VT fixture comparison | feature `qa-vt-product` on rx-vt | headless VT (M2) |
-| Product .rxrec reader | ignored placeholder, feature `qa-rxrec-api` | rx-record (M3) |
+| Product .rxrec reader | `#[ignore = "M3"]`, feature `qa-rxrec-api` | rx-record (M3) |
+| `@xterm/headless` cross-check | `npm run vt:xterm-crosscheck` (apps/desktop) | Separate CI job; Rust goldens remain SoT |
 | Product export round trip | ignored placeholder, feature `qa-export-api` | rx-export (M4) |
 
 Run pending PTY tests:

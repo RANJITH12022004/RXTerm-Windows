@@ -105,6 +105,31 @@ jobs:
       - name: Validate RXS sample against schema
         run: npm run validate:rxs
 
+  vt-xterm-crosscheck:
+    name: VT xterm headless cross-check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: "@xterm/headless vs committed goldens (Rust SoT)"
+        run: npm run vt:xterm-crosscheck
+
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

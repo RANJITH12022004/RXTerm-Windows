@@ -6,6 +6,9 @@
 //! Today these run against the QA reference codec in support/rxrec.rs, which
 //! also generates fixtures/rxrec/*.rxrec. When rx-record implements .rxrec,
 //! add a product adapter and run with `--features qa-rxrec-api`.
+//!
+//! **M1 ruling:** recording / `.rxrec` is M3. Every test in this file stays
+//! `#[ignore = "M3"]` until the M3 milestone enables them.
 
 mod support {
     pub mod rxrec;
@@ -29,6 +32,7 @@ fn sample() -> Vec<u8> {
 }
 
 /// Write fixtures/rxrec when UPDATE_GOLDENS=1, otherwise check they match.
+#[ignore = "M3"]
 #[test]
 fn fixtures_match_reference_encoding() {
     let dir = fixtures();
@@ -74,11 +78,13 @@ fn frame_offsets(b: &[u8]) -> Vec<usize> {
     v
 }
 
+#[ignore = "M3"]
 #[test]
 fn crc32c_known_vector() {
     assert_eq!(crc32c(b"123456789"), 0xE306_9283);
 }
 
+#[ignore = "M3"]
 #[test]
 fn good_file_round_trips_and_checksums_validate() {
     let bytes = fs::read(fixtures().join("good.rxrec")).expect("fixture");
@@ -90,6 +96,7 @@ fn good_file_round_trips_and_checksums_validate() {
     assert_eq!(&bytes[..8], &MAGIC);
 }
 
+#[ignore = "M3"]
 #[test]
 fn replay_is_byte_for_byte_including_split_utf8() {
     let bytes = fs::read(fixtures().join("good.rxrec")).expect("fixture");
@@ -97,6 +104,7 @@ fn replay_is_byte_for_byte_including_split_utf8() {
     assert_eq!(replay_output(&r.frames), sample_output_stream());
 }
 
+#[ignore = "M3"]
 #[test]
 fn unknown_frame_types_are_skipped_not_fatal() {
     let r = read_file(&sample()).unwrap();
@@ -104,6 +112,7 @@ fn unknown_frame_types_are_skipped_not_fatal() {
     assert_eq!(r.stop, StopReason::CleanEof);
 }
 
+#[ignore = "M3"]
 #[test]
 fn truncated_tail_recovers_to_last_good_frame() {
     let bytes = fs::read(fixtures().join("truncated_tail.rxrec")).expect("fixture");
@@ -117,6 +126,7 @@ fn truncated_tail_recovers_to_last_good_frame() {
     assert_eq!(again.stop, StopReason::CleanEof);
 }
 
+#[ignore = "M3"]
 #[test]
 fn every_truncation_point_recovers_cleanly() {
     let good = sample();
@@ -130,6 +140,7 @@ fn every_truncation_point_recovers_cleanly() {
     }
 }
 
+#[ignore = "M3"]
 #[test]
 fn bitflip_in_frame_is_detected_and_stops_there() {
     let bytes = fs::read(fixtures().join("bitflip_frame.rxrec")).expect("fixture");
@@ -142,12 +153,14 @@ fn bitflip_in_frame_is_detected_and_stops_there() {
     );
 }
 
+#[ignore = "M3"]
 #[test]
 fn bitflip_in_header_is_rejected() {
     let bytes = fs::read(fixtures().join("bitflip_header.rxrec")).expect("fixture");
     assert_eq!(read_file(&bytes).unwrap_err(), ReadError::HeaderCrcMismatch);
 }
 
+#[ignore = "M3"]
 #[test]
 fn absurd_frame_length_is_rejected_without_allocation() {
     let mut b = sample();
@@ -158,6 +171,7 @@ fn absurd_frame_length_is_rejected_without_allocation() {
     assert_eq!(r.frames.len(), 2);
 }
 
+#[ignore = "M3"]
 #[test]
 fn bad_magic_and_short_files_are_errors() {
     assert_eq!(read_file(&[0u8; 10]).unwrap_err(), ReadError::TooShort);
@@ -166,6 +180,6 @@ fn bad_magic_and_short_files_are_errors() {
     assert_eq!(read_file(&b).unwrap_err(), ReadError::BadMagic);
 }
 
+#[ignore = "M3"]
 #[test]
-#[ignore = "rx-record .rxrec reader/writer not implemented on v2 (M3); run product checks with --features qa-rxrec-api"]
 fn product_rxrec_reader_pending() {}

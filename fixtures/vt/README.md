@@ -24,7 +24,7 @@ Each case is three files with the same `<name>`:
 ```
 
 - `attrs` lists runs of cells whose attributes differ from the default. Flags: `bold`, `faint`, `italic`, `underline`, `inverse`, `hidden`, `strike`. Colours: `"1"`..`"15"` palette, `"i<n>"` 256-colour index, `"#rrggbb"` truecolor.
-- `osc_events` records OSC sequences in stream order. `kind` is `osc133`, `osc633`, `osc7`, `title` or `other`. `terminator` is `bel`, `st`, `aborted` (CAN, SUB or a bare ESC) or `none` (unterminated at end of input). `oversize: true` means the payload passed 64 KiB and was truncated.
+- `osc_events` records OSC sequences in stream order. `kind` is `osc133`, `osc633`, `osc7`, `title` or `other`. `terminator` is `bel`, `st`, `aborted` (CAN, SUB or a bare ESC) or `none` (unterminated at end of input). An OSC payload over **64 KiB** is **discarded whole** (never truncated or forwarded); implementations bump a counter and emit a debug log. `oversize: true` on an event means the sequence was discarded for that reason (no partial payload).
 - `replies_hex` is the bytes the terminal sends back (DSR/DA), if any.
 
 ## Running
@@ -34,7 +34,7 @@ cargo test -p rx-vt --test vt_fixtures
 cargo test -p rx-vt --test vt_chunk_proptest
 ```
 
-Today the model under test is the QA reference model (`crates/rx-vt/tests/support/vtref.rs`), a small documented VT subset. It exists so the goldens can be generated and checked before the headless VT (M2) lands. The goldens describe the reference model's behaviour for this subset; where the product VT legitimately differs (for example scrollback or reflow), review and regenerate.
+**Source of truth:** Rust `rx-vt` (product headless model when present; until M2, the QA reference model in `crates/rx-vt/tests/support/vtref.rs` for the documented subset). `@xterm/headless` is a **separate cross-check** (`npm run vt:xterm-crosscheck` / CI job `vt-xterm-crosscheck`), not the golden generator.
 
 ## Updating goldens
 
