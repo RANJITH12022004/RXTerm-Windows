@@ -1,19 +1,28 @@
 /**
  * RXTerm V2 M1 test-hook contract (Frontxie / front-end QA).
- * Implemented by window.__RXTERM_TEST__ in dev/test builds only.
+ * Implemented by window.__RXTERM_TEST__ in DEV/test builds only.
+ * See docs/TEST-HOOKS.md.
  */
 
 export const RXTERM_TEST_HOOK_VERSION = 1 as const;
 
 export type TestOs = "windows" | "linux" | "macos";
-export type TestRenderer = "webgl" | "canvas" | "dom";
+
+/** Active xterm renderer — canvas addon is not used (WebGL → DOM only). */
+export type TestRenderer = "webgl" | "dom";
+
+/**
+ * Loaded addons. M1 ships `@xterm/addon-unicode11` (not unicode-graphemes).
+ * Graphemes may arrive later as an experimental setting; if loaded, report it.
+ */
 export type TestAddon =
   | "webgl"
   | "fit"
   | "search"
   | "web-links"
   | "unicode11"
-  | "clipboard";
+  | "clipboard"
+  | "unicode-graphemes";
 
 export interface BufferSnapshot {
   cols: number;
@@ -69,9 +78,13 @@ export interface WorkspaceSnapshot {
 export interface PaneNameInfo {
   paneId: string;
   tabId: string;
+  /** Displayed name (auto or sticky custom). */
   name: string;
+  /** Auto name including any per-window duplicate suffix. */
   autoName: string;
+  /** Short shell label; WSL uses distro name. */
   shell: string;
+  /** Starting cwd in M1 (from session_spawn response). */
   cwd: string | null;
   renamed: boolean;
 }
@@ -102,12 +115,26 @@ export interface GetBufferTextOptions {
   includeScrollback?: boolean;
 }
 
-/** Read-only test API on window.__RXTERM_TEST__ (dev/test builds only). */
+/**
+ * `session_spawn` IPC result (T05). QA mock reads `cwd` for pane auto-names.
+ * Additional fields may be added by T05; keep `sessionId` and `cwd`.
+ */
+export interface SessionSpawnResult {
+  sessionId: string;
+  /** Resolved starting cwd after spawn (home fallback already applied). */
+  cwd: string;
+}
+
+/** Read-only test API on window.__RXTERM_TEST__ (DEV/test builds only). */
 export interface RxtermTestApi {
   version: typeof RXTERM_TEST_HOOK_VERSION;
   getOs(): TestOs;
   listPanes(): string[];
   getActivePaneId(): string | null;
+  /**
+   * Terminal text: lines joined with `\n`, trailing spaces trimmed,
+   * wrapped lines joined.
+   */
   getBufferText(paneId?: string, opts?: GetBufferTextOptions): string;
   getBuffer(paneId?: string): BufferSnapshot;
   getSelectionText(paneId?: string): string;

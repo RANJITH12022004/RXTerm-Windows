@@ -181,8 +181,17 @@ impl Drop for NativePtySession {
     }
 }
 
-/// Refuse Windows older than 1809 (build 17763). No-op on other OSes for now.
+/// Refuse Windows older than 1809 (build 17763). Logs bundled vs system ConPTY.
 pub fn ensure_conpty_supported() -> Result<(), PtyError> {
+    #[cfg(windows)]
+    {
+        // Once per process: prefer sideloaded NuGet ConPTY when present.
+        use std::sync::Once;
+        static LOG_ONCE: Once = Once::new();
+        LOG_ONCE.call_once(|| {
+            let _ = crate::conpty::log_conpty_source();
+        });
+    }
     Ok(())
 }
 

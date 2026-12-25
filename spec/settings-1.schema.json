@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rxterm.dev/schemas/settings-1.schema.json",
+  "title": "RXTerm settings (schemaVersion 1)",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "terminal": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "exitBehavior": {
+          "type": "string",
+          "enum": ["keepOpen", "closeOnSuccess", "close"],
+          "default": "keepOpen",
+          "description": "Pane behaviour when the shell exits."
+        }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "theme": {
+          "type": "string",
+          "description": "system (follow-OS), dark, light, or a theme id.",
+          "default": "system"
+        }
+      }
+    },
+    "keybindings": {
+      "type": "array",
+      "description": "Windows Terminal–style remaps. Ordered list; later entries win on conflict. Used by T23 and QA remap tests.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["keys", "command"],
+        "properties": {
+          "keys": {
+            "description": "Chord string or list of alternatives, e.g. \"ctrl+shift+t\" or [\"ctrl+alt+left\"].",
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "minItems": 1
+              }
+            ]
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Action / command id (e.g. newTab, search, focusLeft)."
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Optional command arguments."
+          }
+        }
+      },
+      "default": []
+    }
+  }
+}

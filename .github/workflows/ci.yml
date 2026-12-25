@@ -138,6 +138,11 @@ jobs:
         working-directory: apps/desktop
         run: npm ci
 
+      - name: Fetch pinned ConPTY (Windows sideload)
+        if: runner.os == 'Windows'
+        working-directory: ${{ github.workspace }}
+        run: node scripts/fetch-conpty.mjs --arch x64
+
       - name: Build Tauri app
         working-directory: apps/desktop
         run: npm run tauri build -- --no-bundle
