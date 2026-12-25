@@ -123,6 +123,7 @@ export function chordMatches(
   chord: KeyChord,
   _platform: PlatformKind,
 ): boolean {
+  void _platform;
   if (event.code !== chord.code) return false;
   if (!!chord.shift !== event.shiftKey) return false;
   if (!!chord.alt !== event.altKey) return false;
