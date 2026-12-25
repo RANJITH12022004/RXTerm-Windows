@@ -1,8 +1,7 @@
 name: CI
 
 on:
-  # Push CI on long-lived branches only. Feature-branch CI runs on the PR so
-  # macOS jobs are not queued twice (push + pull_request) and left waiting.
+  # Push CI on long-lived branches only. Feature-branch CI runs on the PR.
   push:
     branches: [v2, main]
   pull_request:
@@ -17,86 +16,11 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
-  rust:
-    name: Rust (${{ matrix.os }})
+  # One job per OS so a scarce macos-latest runner is not split across three
+  # queued jobs (GitHub cancelled unassigned jobs after ~15 minutes).
+  ci:
+    name: CI (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux WebKit deps
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            librsvg2-dev \
-            patchelf \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
-
-      - name: cargo fmt
-        run: cargo fmt --all -- --check
-
-      - name: cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: cargo test
-        run: cargo test --workspace
-
-  frontend:
-    name: Frontend (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-    defaults:
-      run:
-        working-directory: apps/desktop
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
-
-      - name: Install
-        run: npm ci
-
-      - name: Forbid animation libraries
-        run: node ../../scripts/check-no-forbidden-deps.mjs
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Test
-        run: npm run test
-
-      - name: Validate RXS sample against schema
-        run: npm run validate:rxs
-
-  build:
-    name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    needs: [rust, frontend]
     strategy:
       fail-fast: false
       matrix:
@@ -118,10 +42,21 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
 
       - uses: actions/setup-node@v4
         with:
@@ -133,11 +68,30 @@ jobs:
         working-directory: apps/desktop
         run: npm ci
 
+      - name: Forbid animation libraries
+        working-directory: apps/desktop
+        run: npm run check:deps
+
+      - name: Frontend lint
+        working-directory: apps/desktop
+        run: npm run lint
+
+      - name: Frontend typecheck
+        working-directory: apps/desktop
+        run: npm run typecheck
+
+      - name: Frontend test
+        working-directory: apps/desktop
+        run: npm run test
+
+      - name: Validate RXS sample against schema
+        working-directory: apps/desktop
+        run: npm run validate:rxs
+
       - name: Build Tauri app
         working-directory: apps/desktop
         run: npm run tauri build -- --no-bundle
         env:
-          # Unsigned CI builds on macOS/Windows
           CI: true
 
       - name: Smoke-launch (Linux)
@@ -170,7 +124,6 @@ jobs:
           set -euo pipefail
           BIN=$(find target/release -maxdepth 1 -type f -name 'rxterm-desktop' | head -n 1)
           test -n "$BIN"
-          # Short launch; GUI may exit immediately without a display session
           "$BIN" &
           PID=$!
           sleep 5
