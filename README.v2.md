@@ -2,7 +2,9 @@
 
 Clean rewrite on the `v2` branch. Stack: **Tauri 2**, Rust workspace, **React + TypeScript + Vite**, **xterm.js**. Licence: MIT.
 
-V1 Electron/Python sources remain in this branch for reference; do not extend them. Product work happens under `apps/desktop` and `crates/`.
+Product work happens under `apps/desktop` and `crates/`. Root `npm start` / `npm run dev` / `npm run build` forward to the Tauri app only.
+
+V1 Electron leftovers (including `webSecurity: false` and the localhost WebSocket on port 8765) are gone. Track behavioural parity in [docs/v1-feature-parity.md](docs/v1-feature-parity.md).
 
 ## Layout
 
@@ -17,8 +19,10 @@ crates/rx-history      Command history / learning store (stub)
 crates/rx-export       RXS / asciicast export (stub)
 crates/rx-mcp          Optional local MCP (stub)
 docs/adr/              Architecture Decision Records
+docs/v1-feature-parity.md
 spec/                  RXS draft + JSON Schema
 fixtures/              Golden fixtures (later milestones)
+Screenshots/           Historical V1 UI evidence (parity)
 ```
 
 ## Owner decisions (override plan defaults)
